@@ -10,11 +10,11 @@ Use the .NET 10 SDK and a SkyCD checkout that includes the capture UI contracts.
 
 ```sh
 git clone https://github.com/SkyCD/SkyCD.git .host/SkyCD
-git -C .host/SkyCD checkout ef55130e6
+git -C .host/SkyCD checkout ef55130e6e19642605fbd71f14111bc636155990
 dotnet restore --locked-mode
 dotnet test -c Release --no-restore
 ```
 
 The SDK package is restored from the SkyCD GitHub Packages feed. Supply credentials with package read access if the feed requires authentication. The host supplies `SkyCD.SDK` and `SkyCD.UI` at runtime.
 
-The original VB implementation is preserved under [legacy](legacy). See [LICENSE](LICENSE) for the plugin's MIT license, and [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt) for the extracted code's original notice and bundled dependencies. The [library license index](Licenses/README.md) identifies which dependency each license text covers.
+See [LICENSE](LICENSE) for the plugin's MIT license, and [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt) for the extracted code's original notice and bundled dependencies. The [library license index](Licenses/README.md) identifies which dependency each license text covers.
