@@ -1,0 +1,130 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:iconPacks="https://github.com/MahApps/IconPacks.Avalonia"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:i18n="clr-namespace:SkyCD.UI.Localization;assembly=SkyCD.UI"
+             xmlns:models="clr-namespace:SkyCD.Plugin.Feature.MotionDetector.Models"
+             xmlns:vm="clr-namespace:SkyCD.Plugin.Feature.MotionDetector.Views"
+             x:Class="SkyCD.Plugin.Feature.MotionDetector.Views.MotionDetectorOptionsView"
+             ScrollViewer.VerticalScrollBarVisibility="Disabled"
+             x:DataType="vm:MotionDetectorOptionsViewModel">
+    <UserControl.Styles>
+        <Style Selector="iconPacks|PackIconControl.video-output">
+            <Setter Property="Margin" Value="{DynamicResource SkyGapTopXs}" />
+        </Style>
+    </UserControl.Styles>
+    <DockPanel Margin="{DynamicResource SkyInsetMd}">
+        <TextBlock DockPanel.Dock="Top"
+                   Text="{i18n:Translate {x:Static models:MotionDetectorKeys.CatalogUnavailable}}"
+                   IsVisible="{Binding !IsCatalogOpen}"
+                   TextWrapping="Wrap"
+                   Margin="{DynamicResource SkyGapBottomMd}" />
+
+        <TextBlock DockPanel.Dock="Top"
+                   Text="{i18n:Translate {x:Static models:MotionDetectorKeys.OptionsHint}}"
+                   TextWrapping="Wrap"
+                   Margin="{DynamicResource SkyGapBottomMd}" />
+
+        <Grid DockPanel.Dock="Top" ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto"
+              ColumnSpacing="{DynamicResource SkySpaceLg}" RowSpacing="{DynamicResource SkySpaceSm}"
+              Margin="{DynamicResource SkyGapBottomMd}" IsEnabled="{Binding IsCatalogOpen}">
+            <TextBlock Text="{i18n:Translate {x:Static models:MotionDetectorKeys.OutputType}}" />
+            <ComboBox Grid.Row="1" ItemsSource="{Binding OutputModes}" SelectedItem="{Binding SelectedOutputMode}"
+                      HorizontalAlignment="Stretch" VerticalContentAlignment="Center">
+                <ComboBox.ItemTemplate>
+                    <DataTemplate x:DataType="vm:CaptureOutputMode">
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{DynamicResource SkySpaceSm}"
+                              VerticalAlignment="Center">
+                            <iconPacks:PackIconControl Kind="{Binding Icon}"
+                                                       Width="{DynamicResource SkyIconSize}"
+                                                       Height="{DynamicResource SkyIconSize}"
+                                                       Classes.video-output="{Binding IsVideo}"
+                                                       VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="1" Text="{Binding Label}" VerticalAlignment="Center" />
+                        </Grid>
+                    </DataTemplate>
+                </ComboBox.ItemTemplate>
+            </ComboBox>
+            <TextBlock Grid.Column="1" Text="{i18n:Translate {x:Static models:MotionDetectorKeys.OutputFormat}}" />
+            <ComboBox Grid.Row="1" Grid.Column="1" ItemsSource="{Binding OutputFormats}"
+                      SelectedItem="{Binding SelectedFormat}" HorizontalAlignment="Stretch"
+                      VerticalContentAlignment="Center">
+                <ComboBox.ItemTemplate>
+                    <DataTemplate x:DataType="vm:CaptureFormatChoice">
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{DynamicResource SkySpaceSm}"
+                              VerticalAlignment="Center">
+                            <iconPacks:PackIconControl Kind="{Binding Icon}"
+                                                       Width="{DynamicResource SkyIconSize}"
+                                                       Height="{DynamicResource SkyIconSize}"
+                                                       Classes.video-output="{Binding IsVideo}"
+                                                       VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="1" Text="{Binding Format}" VerticalAlignment="Center" />
+                        </Grid>
+                    </DataTemplate>
+                </ComboBox.ItemTemplate>
+            </ComboBox>
+            <CheckBox Grid.Row="2" Content="{i18n:Translate {x:Static models:MotionDetectorKeys.OutputRegions}}"
+                      IsChecked="{Binding IncludeRegions}" />
+            <StackPanel Grid.Row="2" Grid.Column="1" Spacing="{DynamicResource SkySpaceSm}">
+                <TextBlock Text="{i18n:Translate {x:Static models:MotionDetectorKeys.RetentionGigabytes}}" />
+                <NumericUpDown Value="{Binding RetentionGigabytes}" Minimum="0.01" Maximum="100000" Increment="1" />
+            </StackPanel>
+        </Grid>
+
+        <Grid ColumnDefinitions="*,*" ColumnSpacing="{DynamicResource SkySpaceLg}">
+            <Grid RowDefinitions="Auto,*" RowSpacing="{DynamicResource SkySpaceSm}">
+                <TextBlock Text="{i18n:Translate {x:Static models:MotionDetectorKeys.DetectorLabel}}" />
+                <ListBox Grid.Row="1" ItemsSource="{Binding Detectors}"
+                         SelectedItem="{Binding SelectedDetector, Mode=TwoWay}"
+                         ScrollViewer.VerticalScrollBarVisibility="Auto"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                         AutomationProperties.Name="{i18n:Translate {x:Static models:MotionDetectorKeys.DetectorLabel}}">
+                    <ListBox.Styles>
+                        <Style Selector="ListBoxItem">
+                            <Setter Property="Padding" Value="{DynamicResource SkyInsetSm}" />
+                            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                        </Style>
+                    </ListBox.Styles>
+                    <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="vm:DetectorChoice">
+                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{DynamicResource SkySpaceSm}">
+                                <iconPacks:PackIconControl Kind="{Binding Icon}"
+                                                           Width="{DynamicResource SkyIconSize}"
+                                                           Height="{DynamicResource SkyIconSize}"
+                                                           VerticalAlignment="Top" />
+                                <StackPanel Grid.Column="1" Spacing="{DynamicResource SkySpaceXxs}">
+                                    <TextBlock Text="{Binding DisplayName}" TextWrapping="Wrap" />
+                                    <TextBlock Text="{Binding Description}" Classes="caption" TextWrapping="Wrap" />
+                                </StackPanel>
+                            </Grid>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </Grid>
+
+            <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <StackPanel Spacing="{DynamicResource SkySpaceSm}" IsEnabled="{Binding IsCatalogOpen}"
+                            IsVisible="{Binding HasParameters}">
+                    <TextBlock Text="{i18n:Translate {x:Static models:MotionDetectorKeys.ParametersLabel}}" />
+                    <ItemsControl ItemsSource="{Binding Parameters}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:DetectorParameterRow">
+                                <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto"
+                                      RowSpacing="{DynamicResource SkySpaceXxs}"
+                                      Margin="{DynamicResource SkyGapBottomSm}">
+                                    <TextBlock Grid.Row="0" Grid.Column="0" Text="{Binding DisplayName}" TextWrapping="Wrap" />
+                                    <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding ValueText}"
+                                               FontSize="{DynamicResource SkyFontCaption}" />
+                                    <Slider Grid.Row="1" Grid.ColumnSpan="2"
+                                            Minimum="{Binding Minimum}"
+                                            Maximum="{Binding Maximum}"
+                                            Value="{Binding Value, Mode=TwoWay}"
+                                            AutomationProperties.Name="{Binding DisplayName}" />
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </ScrollViewer>
+        </Grid>
+    </DockPanel>
+</UserControl>

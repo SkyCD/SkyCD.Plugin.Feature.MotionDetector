@@ -1,19 +1,20 @@
-[![GitHub Release](https://img.shields.io/github/v/release/SkyCD/SkyCD.MotionDetectorFunctionality.dll?include_prereleases)](https://github.com/SkyCD/SkyCD.MotionDetectorFunctionality.dll/releases)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/SkyCD/SkyCD.MotionDetectorFunctionality.dll/blob/main/LICENSE)
+# SkyCD Motion Detector
 
-# SkyCD.MotionDetectorFunctionality.dll
+Motion Detector adds local cameras, video files, and network streams to SkyCD's **Add To List → Capture** page. It records motion events as images or video, embeds source metadata, and can pause or prune each source independently. Options and capture strings are available in English and Lithuanian.
 
-Plugin that registers all files that comes from motion detector to SkyCD.
+Install **Motion Detector** from the SkyCD marketplace. The 3.x releases provide packages for Windows x64, Linux x64, and macOS on Apple silicon. Windows ARM64, Linux ARM64, and Intel macOS require further runtime verification before publication. Recording uses bundled libraries and runs in-process.
 
-## Installation
+## Build and test
 
-This plugin can be installed by copying into the `Plug-ins` folder of SkyCD.
+Use the .NET 10 SDK and a SkyCD checkout that includes the capture UI contracts. The default checkout location is `.host/SkyCD`. Set `SkyCDHostRoot` to use an existing checkout.
 
-## Latest Release
+```sh
+git clone https://github.com/SkyCD/SkyCD.git .host/SkyCD
+git -C .host/SkyCD checkout ef55130e6e19642605fbd71f14111bc636155990
+dotnet restore --locked-mode
+dotnet test -c Release --no-restore
+```
 
-The latest release build can be found in [Project packages](https://github.com/orgs/SkyCD/packages?repo_name=SkyCD.MotionDetectorFunctionality.dll).
+The SDK package is restored from the SkyCD GitHub Packages feed. Supply credentials with package read access if the feed requires authentication. The host supplies `SkyCD.SDK` and `SkyCD.UI` at runtime.
 
-
-## License
-
-The license for this plugin can be found at [LICENSE](LICENSE) file (MIT).
+See [LICENSE](LICENSE) for the plugin's MIT license and [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt) for the extracted code's original notice and bundled dependencies. The [library license index](Licenses/README.md) identifies which dependency each license text covers.

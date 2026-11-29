@@ -1,0 +1,8 @@
+<Solution>
+    <Folder Name="/tools/">
+        <Project Path="tools/SkyCD.MotionDetector.CheckPackage/SkyCD.MotionDetector.CheckPackage.csproj" />
+        <Project Path="tools/SkyCD.MotionDetector.MarketplaceFeed/SkyCD.MotionDetector.MarketplaceFeed.csproj" />
+    </Folder>
+    <Project Path="src/SkyCD.Plugin.Feature.MotionDetector/SkyCD.Plugin.Feature.MotionDetector.csproj" />
+    <Project Path="tests/SkyCD.Plugin.Feature.MotionDetector.Tests/SkyCD.Plugin.Feature.MotionDetector.Tests.csproj" />
+</Solution>
