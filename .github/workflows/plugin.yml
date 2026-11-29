@@ -18,7 +18,6 @@ jobs:
         include:
           - { runner: windows-latest, rid: win-x64, slot: 1 }
           - { runner: ubuntu-latest, rid: linux-x64, slot: 3 }
-          - { runner: macos-15-intel, rid: osx-x64, slot: 5 }
           - { runner: macos-latest, rid: osx-arm64, slot: 6 }
     runs-on: ${{ matrix.runner }}
     env:

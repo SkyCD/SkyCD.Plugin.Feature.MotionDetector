@@ -17,7 +17,6 @@ var platforms = new Dictionary<int, string>
 {
     [1] = "win-x64",
     [3] = "linux-x64",
-    [5] = "osx-x64",
     [6] = "osx-arm64",
 };
 
