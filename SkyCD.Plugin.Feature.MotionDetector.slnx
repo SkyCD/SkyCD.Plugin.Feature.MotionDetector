@@ -1,0 +1,4 @@
+<Solution>
+    <Project Path="src/SkyCD.Plugin.Feature.MotionDetector/SkyCD.Plugin.Feature.MotionDetector.csproj"/>
+    <Project Path="tests/SkyCD.Plugin.Feature.MotionDetector.Tests/SkyCD.Plugin.Feature.MotionDetector.Tests.csproj"/>
+</Solution>

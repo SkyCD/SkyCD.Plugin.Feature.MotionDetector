@@ -1,0 +1,164 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+        <ImplicitUsings>disable</ImplicitUsings>
+        <Nullable>enable</Nullable>
+        <Version>3.0.0</Version>
+        <RepositoryUrl>https://github.com/SkyCD/SkyCD.Plugin.Feature.MotionDetector</RepositoryUrl>
+        <PackageProjectUrl>$(RepositoryUrl)</PackageProjectUrl>
+        <PackageLicenseExpression>MIT</PackageLicenseExpression>
+        <PackageReadmeFile>README.md</PackageReadmeFile>
+        <SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking>
+        <!-- The marketplace installs this self-contained plugin payload without a NuGet dependency graph. -->
+        <NoWarn>$(NoWarn);NU5128</NoWarn>
+        <IncludeBuildOutput>false</IncludeBuildOutput>
+        <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
+        <TargetsForTfmSpecificContentInPackage>$(TargetsForTfmSpecificContentInPackage);CollectMarketplaceFiles</TargetsForTfmSpecificContentInPackage>
+        <Company>SkyCD</Company>
+        <Authors>SkyCD</Authors>
+        <AssemblyTitle>Motion Detector</AssemblyTitle>
+        <Description>Contributes motion-detector capture sources to Add To List, detects motion in-process with OpenCV, and imports each captured frame into the open catalog.</Description>
+    </PropertyGroup>
+    <ItemGroup>
+        <PackageReference Include="SkyCD.SDK" Version="[$(SkyCdSdkVersion)]" PrivateAssets="all"/>
+        <ProjectReference Include="$(SkyCDHostRoot)/src/SkyCD.UI/SkyCD.UI.csproj" PrivateAssets="all" Private="false"/>
+    </ItemGroup>
+    <ItemGroup>
+        <PackageReference Include="Avalonia" Version="12.1.6"/>
+        <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2"/>
+        <PackageReference Include="FlashCap" Version="1.13.0"/>
+        <PackageReference Include="Magick.NET.Core" Version="15.1.1"/>
+        <PackageReference Include="OpenCvSharp4" Version="4.13.0.20261107"/>
+        <PackageReference Include="SharpAvi" Version="3.0.1"/>
+        <PackageReference Include="DevEnvy.FFmpeg.Binaries.LGPL" Version="8.0.1.3" GeneratePathProperty="true"
+                          ExcludeAssets="build;buildTransitive"/>
+        <PackageReference Include="Joshooaj.FFmpeg.LGPL.win-x64" Version="8.1.2" ExcludeAssets="all" PrivateAssets="all"/>
+        <PackageReference Include="Joshooaj.FFmpeg.LGPL.win-arm64" Version="8.1.2" ExcludeAssets="all" PrivateAssets="all"/>
+        <PackageReference Include="Joshooaj.FFmpeg.LGPL.linux-x64" Version="8.1.2" ExcludeAssets="all" PrivateAssets="all"/>
+        <PackageReference Include="Joshooaj.FFmpeg.LGPL.linux-arm64" Version="8.1.2" ExcludeAssets="all" PrivateAssets="all"/>
+        <!--
+            Every platform runtime is referenced unconditionally so packages.lock.json is identical on
+            every build host (CI restores in locked mode). ExcludeAssets keeps NuGet from copying all
+            of them; only the native library matching the build or publish runtime is linked below.
+        -->
+        <PackageReference Include="OpenCvSharp4.runtime.win" Version="4.13.0.20261107"
+                          GeneratePathProperty="true" ExcludeAssets="runtime"/>
+        <PackageReference Include="OpenCvSharp4.runtime.win-arm64" Version="4.13.0.20261107"
+                          GeneratePathProperty="true" ExcludeAssets="runtime"/>
+        <PackageReference Include="OpenCvSharp4.official.runtime.linux-x64" Version="4.13.0.20261107"
+                          GeneratePathProperty="true" ExcludeAssets="runtime"/>
+        <PackageReference Include="OpenCvSharp4.runtime.linux-arm64" Version="4.13.0.20261107"
+                          GeneratePathProperty="true" ExcludeAssets="runtime"/>
+        <PackageReference Include="OpenCvSharp4.runtime.osx.x64" Version="4.13.0.20261107"
+                          GeneratePathProperty="true" ExcludeAssets="runtime"/>
+        <PackageReference Include="OpenCvSharp4.runtime.osx.arm64" Version="4.13.0.20261107"
+                          GeneratePathProperty="true" ExcludeAssets="runtime"/>
+    </ItemGroup>
+    <PropertyGroup>
+        <!--
+            Plugin assemblies load through Assembly.LoadFrom into the host's default context, so the host's
+            deps.json never lists these native assets. OpenCvSharp probes the calling assembly's directory,
+            so the platform library must sit next to OpenCvSharp.dll in the plugin output.
+        -->
+        <OpenCvNativeRuntime Condition="'$(OpenCvNativeRuntime)' == '' and '$(RuntimeIdentifier)' != ''">$(RuntimeIdentifier)</OpenCvNativeRuntime>
+        <OpenCvNativeRuntime Condition="'$(OpenCvNativeRuntime)' == '' and '$(NETCoreSdkRuntimeIdentifier)' != ''">$(NETCoreSdkRuntimeIdentifier)</OpenCvNativeRuntime>
+        <OpenCvNativeRuntime Condition="'$(OpenCvNativeRuntime)' == ''">win-x64</OpenCvNativeRuntime>
+    </PropertyGroup>
+    <ItemGroup Condition="'$(OpenCvNativeRuntime)' == 'win-x64'">
+        <None Include="$(PkgOpenCvSharp4_runtime_win)/runtimes/win-x64/native/OpenCvSharpExtern.dll"
+              Link="OpenCvSharpExtern.dll"
+              CopyToOutputDirectory="PreserveNewest"
+              CopyToPublishDirectory="PreserveNewest"/>
+        <None Include="$(PkgOpenCvSharp4_runtime_win)/runtimes/win-x64/native/opencv_videoio_ffmpeg4130_64.dll"
+              Link="opencv_videoio_ffmpeg4130_64.dll"
+              CopyToOutputDirectory="PreserveNewest"
+              CopyToPublishDirectory="PreserveNewest"/>
+    </ItemGroup>
+    <ItemGroup Condition="'$(OpenCvNativeRuntime)' == 'win-arm64'">
+        <None Include="$(PkgOpenCvSharp4_runtime_win-arm64)/runtimes/win-arm64/native/OpenCvSharpExtern.dll"
+              Link="OpenCvSharpExtern.dll"
+              CopyToOutputDirectory="PreserveNewest"
+              CopyToPublishDirectory="PreserveNewest"/>
+    </ItemGroup>
+    <ItemGroup Condition="'$(OpenCvNativeRuntime)' == 'linux-x64'">
+        <None Include="$(PkgOpenCvSharp4_official_runtime_linux-x64)/runtimes/linux-x64/native/libOpenCvSharpExtern.so"
+              Link="libOpenCvSharpExtern.so"
+              CopyToOutputDirectory="PreserveNewest"
+              CopyToPublishDirectory="PreserveNewest"/>
+    </ItemGroup>
+    <ItemGroup Condition="'$(OpenCvNativeRuntime)' == 'linux-arm64'">
+        <None Include="$(PkgOpenCvSharp4_runtime_linux-arm64)/runtimes/linux-arm64/native/libOpenCvSharpExtern.so"
+              Link="libOpenCvSharpExtern.so"
+              CopyToOutputDirectory="PreserveNewest"
+              CopyToPublishDirectory="PreserveNewest"/>
+    </ItemGroup>
+    <ItemGroup Condition="'$(OpenCvNativeRuntime)' == 'osx-x64'">
+        <None Include="$(PkgOpenCvSharp4_runtime_osx_x64)/runtimes/osx-x64/native/libOpenCvSharpExtern.dylib"
+              Link="libOpenCvSharpExtern.dylib"
+              CopyToOutputDirectory="PreserveNewest"
+              CopyToPublishDirectory="PreserveNewest"/>
+    </ItemGroup>
+    <ItemGroup Condition="'$(OpenCvNativeRuntime)' == 'osx-arm64'">
+        <None Include="$(PkgOpenCvSharp4_runtime_osx_arm64)/runtimes/osx-arm64/native/libOpenCvSharpExtern.dylib"
+              Link="libOpenCvSharpExtern.dylib"
+              CopyToOutputDirectory="PreserveNewest"
+              CopyToPublishDirectory="PreserveNewest"/>
+    </ItemGroup>
+    <ItemGroup Condition="$(OpenCvNativeRuntime.StartsWith('osx-'))">
+        <Mp4MacLibrary Include="libavutil.60.dylib;libswresample.6.dylib;libavcodec.62.dylib;libavformat.62.dylib;libswscale.9.dylib"/>
+        <None Include="@(Mp4MacLibrary->'$(BaseIntermediateOutputPath)mp4-codecs/$(OpenCvNativeRuntime)/%(Identity)')"
+              Link="mp4-codecs/%(Filename)%(Extension)"
+              CopyToOutputDirectory="PreserveNewest"
+              CopyToPublishDirectory="PreserveNewest"/>
+    </ItemGroup>
+    <Target Name="PrepareMacOSMp4Libraries"
+            Condition="$(OpenCvNativeRuntime.StartsWith('osx-'))"
+            BeforeTargets="GetCopyToOutputDirectoryItems;ComputeFilesToPublish"
+            Inputs="Packaging/prepare-macos-mp4-libraries.sh;@(Mp4MacLibrary->'$(PkgDevEnvy_FFmpeg_Binaries_LGPL)/ffmpeg/$(OpenCvNativeRuntime)/%(Identity)')"
+            Outputs="@(Mp4MacLibrary->'$(BaseIntermediateOutputPath)mp4-codecs/$(OpenCvNativeRuntime)/%(Identity)')">
+        <Exec Command="/bin/sh &quot;Packaging/prepare-macos-mp4-libraries.sh&quot; &quot;$(PkgDevEnvy_FFmpeg_Binaries_LGPL)/ffmpeg/$(OpenCvNativeRuntime)&quot; &quot;$(BaseIntermediateOutputPath)mp4-codecs/$(OpenCvNativeRuntime)&quot;"
+              WorkingDirectory="$(MSBuildProjectDirectory)"/>
+    </Target>
+    <ItemGroup Condition="$(OpenCvNativeRuntime.StartsWith('win-')) Or $(OpenCvNativeRuntime.StartsWith('linux-'))">
+        <Mp4NativeLibrary Include="avutil-60.dll;swresample-6.dll;avcodec-62.dll;avformat-62.dll;swscale-9.dll"
+                         Condition="$(OpenCvNativeRuntime.StartsWith('win-'))"/>
+        <Mp4NativeLibrary Include="libavutil.so.60;libswresample.so.6;libavcodec.so.62;libavformat.so.62;libswscale.so.9"
+                         Condition="$(OpenCvNativeRuntime.StartsWith('linux-'))"/>
+        <None Include="@(Mp4NativeLibrary->'$(NuGetPackageRoot)joshooaj.ffmpeg.lgpl.$(OpenCvNativeRuntime)/8.1.2/runtimes/$(OpenCvNativeRuntime)/native/%(Identity)')"
+              Link="mp4-codecs/%(Filename)%(Extension)"
+              CopyToOutputDirectory="PreserveNewest"
+              CopyToPublishDirectory="PreserveNewest"/>
+    </ItemGroup>
+    <ItemGroup>
+        <None Include="../../README.md;../../LICENSE;../../UPSTREAM-LICENSE;../../THIRD-PARTY-NOTICES.txt" Pack="true" PackagePath=""/>
+        <EmbeddedResource Include="Assets/icon.ico" LogicalName="SkyCD.Plugin.Icon.ico"/>
+        <AssemblyMetadata Include="AuthorUrl" Value="https://sourceforge.net/projects/skycd/"/>
+    </ItemGroup>
+    <Target Name="CollectMarketplaceFiles">
+        <ItemGroup>
+            <MarketplaceManagedFile Include="$(TargetPath);$(TargetDir)$(AssemblyName).deps.json;
+                $(TargetDir)FlashCap.dll;$(TargetDir)FlashCap.Core.dll;$(TargetDir)Magick.NET.Core.dll;
+                $(TargetDir)OpenCvSharp.dll;$(TargetDir)SharpAvi.dll;$(TargetDir)FFmpeg.AutoGen.Abstractions.dll;
+                $(TargetDir)FFmpeg.AutoGen.Bindings.DynamicallyLoaded.dll"/>
+            <MarketplaceNativeFile Include="$(TargetDir)OpenCvSharpExtern.dll;$(TargetDir)opencv_videoio_ffmpeg*_64.dll"
+                                   Condition="$(OpenCvNativeRuntime.StartsWith('win-'))"/>
+            <MarketplaceNativeFile Include="$(TargetDir)libOpenCvSharpExtern.so"
+                                   Condition="$(OpenCvNativeRuntime.StartsWith('linux-'))"/>
+            <MarketplaceNativeFile Include="$(TargetDir)libOpenCvSharpExtern.dylib"
+                                   Condition="$(OpenCvNativeRuntime.StartsWith('osx-'))"/>
+            <MarketplaceCodecFile Include="$(TargetDir)mp4-codecs/*"/>
+            <TfmSpecificPackageFile Include="@(MarketplaceManagedFile);@(MarketplaceNativeFile)"
+                                    PackagePath="lib/$(TargetFramework)/"/>
+            <TfmSpecificPackageFile Include="@(MarketplaceCodecFile)" PackagePath="lib/$(TargetFramework)/mp4-codecs/"/>
+        </ItemGroup>
+        <Error Condition="'@(MarketplaceCodecFile->Count())' != '5'" Text="The platform codec bundle must contain five shared libraries."/>
+    </Target>
+    <ItemGroup>
+        <InternalsVisibleTo Include="SkyCD.Plugin.Feature.MotionDetector.Tests"/>
+        <EmbeddedResource Include="Models/object_detection_nanodet_2022nov.onnx"
+                          LogicalName="SkyCD.MotionDetector.NanoDet.onnx"/>
+        <EmbeddedResource Include="Assets/StreamExamples/*"
+                          LogicalName="SkyCD.MotionDetector.StreamExamples.%(Filename)%(Extension)"/>
+    </ItemGroup>
+</Project>
