@@ -41,7 +41,7 @@ jobs:
           BASE_URL: ${{ steps.pages.outputs.base_url }}
         run: |
           gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" > releases.json
-          python3 tools/SkyCD.MotionDetector.MarketplaceFeed/** releases.json _site "$BASE_URL"
+          dotnet run --project tools/SkyCD.MotionDetector.MarketplaceFeed -c Release -- releases.json _site "$BASE_URL"
       - uses: actions/upload-pages-artifact@v4
         with:
           path: _site
