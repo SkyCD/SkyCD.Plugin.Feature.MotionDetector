@@ -2,7 +2,7 @@
 
 Motion Detector adds local cameras, video files, and network streams to SkyCD's **Add To List → Capture** page. It records motion events as images or video, embeds source metadata, and can pause or prune each source independently. Options and capture strings are available in English and Lithuanian.
 
-Install **Motion Detector** from the SkyCD marketplace. Releases provide platform-specific packages for Windows, Linux, and macOS. Recording uses bundled libraries and runs in-process.
+Install **Motion Detector** from the SkyCD marketplace. The 3.x releases provide packages for Windows x64, Linux x64, and macOS on Intel and Apple silicon. The Windows and Linux ARM64 builds need runtime fixes before they can be published. Recording uses bundled libraries and runs in-process.
 
 ## Build and test
 

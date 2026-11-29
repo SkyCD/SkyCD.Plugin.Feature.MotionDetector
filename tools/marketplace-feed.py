@@ -8,7 +8,7 @@ from pathlib import Path
 
 PACKAGE = "SkyCD.Plugin.Feature.MotionDetector"
 PROJECT = f"https://github.com/SkyCD/{PACKAGE}"
-PLATFORMS = ["win-x64", "win-arm64", "linux-x64", "linux-arm64", "osx-x64", "osx-arm64"]
+PLATFORMS = {1: "win-x64", 3: "linux-x64", 5: "osx-x64", 6: "osx-arm64"}
 
 
 def write_json(path, value):
@@ -21,11 +21,11 @@ def build_feed(pages, output, base_url):
     releases = {}
     for page in pages:
         for release in page:
-            match = re.fullmatch(r"v([0-9]+\.[0-9]+\.[0-9]+)", release["tag_name"])
+            match = re.fullmatch(r"v(3\.[0-9]+\.[0-9]+)", release["tag_name"])
             if not match or release["draft"] or release["prerelease"]:
                 continue
             assets = {asset["name"]: asset["browser_download_url"] for asset in release["assets"]}
-            expected = {f"{match[1]}.{slot}": platform for slot, platform in enumerate(PLATFORMS, 1)}
+            expected = {f"{match[1]}.{slot}": platform for slot, platform in PLATFORMS.items()}
             if not all(f"{PACKAGE}.{version}.nupkg" in assets for version in expected):
                 continue
             for version, platform in expected.items():

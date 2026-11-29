@@ -17,9 +17,7 @@ jobs:
       matrix:
         include:
           - { runner: windows-latest, rid: win-x64, slot: 1 }
-          - { runner: windows-11-arm, rid: win-arm64, slot: 2 }
           - { runner: ubuntu-latest, rid: linux-x64, slot: 3 }
-          - { runner: ubuntu-24.04-arm, rid: linux-arm64, slot: 4 }
           - { runner: macos-15-intel, rid: osx-x64, slot: 5 }
           - { runner: macos-latest, rid: osx-arm64, slot: 6 }
     runs-on: ${{ matrix.runner }}
@@ -54,7 +52,7 @@ jobs:
         run: |
           $version = '3.0.0'
           if ($env:GITHUB_REF_TYPE -eq 'tag') {
-            if ($env:GITHUB_REF_NAME -notmatch '^v(?<version>[0-9]+\.[0-9]+\.[0-9]+)$') { throw 'Expected a vMAJOR.MINOR.PATCH tag.' }
+            if ($env:GITHUB_REF_NAME -notmatch '^v(?<version>3\.[0-9]+\.[0-9]+)$') { throw 'Expected a v3.MINOR.PATCH tag.' }
             $version = $Matches.version
             git merge-base --is-ancestor HEAD origin/main
             if ($LASTEXITCODE) { throw 'Release tags must point to main.' }
