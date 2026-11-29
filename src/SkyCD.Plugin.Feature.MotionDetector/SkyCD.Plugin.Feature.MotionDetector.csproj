@@ -132,7 +132,7 @@
     </ItemGroup>
     <ItemGroup>
         <None Include="../../README.md;../../LICENSE;../../UPSTREAM-LICENSE;../../THIRD-PARTY-NOTICES.txt" Pack="true" PackagePath=""/>
-        <None Include="../../Licenses/*.txt" Pack="true" PackagePath="Licenses/"/>
+        <None Include="../../Licenses/*.txt;../../Licenses/README.md" Pack="true" PackagePath="Licenses/"/>
         <EmbeddedResource Include="Assets/icon.ico" LogicalName="SkyCD.Plugin.Icon.ico"/>
         <AssemblyMetadata Include="AuthorUrl" Value="https://sourceforge.net/projects/skycd/"/>
     </ItemGroup>
