@@ -1,88 +1,30 @@
-OfficeIMO.Email, OfficeIMO.Core, and OfficeIMO.Rtf
-Copyright (c) 2022 Evotec
-https://github.com/EvotecIT/OfficeIMO
+Motion Detector notices
 
-MIT License
+SkyCD source used in this plugin
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+Copyright (c) 2004, MekDrop
+All rights reserved.
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+1. Redistributions of source code must retain the above copyright notice,
+this list of conditions and the following disclaimer.
 
-AI provider picker artwork
+2. Redistributions in binary form must reproduce the above copyright notice,
+this list of conditions and the following disclaimer in the documentation
+and/or other materials provided with the distribution.
 
-Colibrì desktop icon
-Copyright 2026 Vincenzo Fornaro
-Source: https://github.com/JustVugg/colibri/tree/main/desktop/src-tauri/icons
-License: Apache License 2.0
-https://www.apache.org/licenses/LICENSE-2.0
-
-Jan desktop icon (resized)
-Copyright 2025 Menlo Research
-Source: https://github.com/janhq/jan/blob/main/src-tauri/icons/icon.png
-License: Apache License 2.0
-https://www.apache.org/licenses/LICENSE-2.0
-
-llama.cpp earlier server favicon (resized)
-Copyright (c) 2023-2024 The ggml authors
-Source: https://github.com/ggml-org/llama.cpp/blob/296901983700f3c37449bcb555d85d27150a679d/examples/server/public_legacy/favicon.ico
-License: MIT
-
-Ollama documentation favicon
-Source: https://github.com/ollama/ollama/blob/main/docs/images/favicon.png
-
-vLLM documentation logo (resized)
-Source: https://github.com/vllm-project/vllm/blob/f9d1824a770f01e681fef8adb4b4bbe506e080aa/docs/assets/logos/vllm-logo-only-light.png
-License: Apache License 2.0
-Usage guidelines: https://github.com/vllm-project/media-kit
-
-Twemoji artwork
-Copyright Twitter, Inc. and other contributors.
-Source: https://github.com/jdecked/twemoji
-License: Creative Commons Attribution 4.0 International
-https://creativecommons.org/licenses/by/4.0/
-
-The language picker uses Twemoji SVG artwork distributed by IconifyBundle.Twemoji.
-The capture folder uses the Twemoji video camera artwork distributed by Twitter.
-https://github.com/twitter/twemoji/blob/master/assets/72x72/1f4f9.png
-https://www.nuget.org/packages/IconifyBundle.Twemoji/0.3.1
-
-IconifyBundle
-Copyright (c) Simon Cropp
-https://github.com/Papyrine/IconifyBundle
-
-MIT License
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 Public road camera directory
 Source: Statens vegvesen (Norwegian Public Roads Administration), Norwegian Licence for Open Government Data (NLOD)
@@ -166,241 +108,7 @@ FFmpeg-based OpenCV video I/O backend. It is loaded dynamically by OpenCV at run
 folder, is not statically linked into SkyCD, and can be replaced by the operator. The Linux and macOS
 runtime packages include the same FFmpeg-backed video I/O backend inside the native OpenCV library.
 
-Scriban
-Copyright Alexandre Mutel
-Source: https://github.com/scriban/scriban
-License: BSD 2-Clause "Simplified" License
-https://opensource.org/licenses/BSD-2-Clause
-
-The GenDesc plugin renders user-editable templates with Scriban 7.6.0:
-https://www.nuget.org/packages/Scriban/7.6.0
-
-AvaloniaEdit
-By AvaloniaEdit (AvaloniaUI project)
-Source: https://github.com/AvaloniaUI/AvaloniaEdit
-License: MIT
-https://opensource.org/licenses/MIT
-
-The GenDesc template preview embeds the AvaloniaEdit 12.0.0 editor:
-https://www.nuget.org/packages/Avalonia.AvaloniaEdit/12.0.0
-
-AvaloniaEdit.TextMate
-Copyright 2017-2026 © The AvaloniaUI Project
-Source: https://github.com/AvaloniaUI/AvaloniaEdit
-License: MIT
-https://opensource.org/licenses/MIT
-
-The GenDesc template preview highlights TextMate grammars with AvaloniaEdit.TextMate 12.0.0:
-https://www.nuget.org/packages/AvaloniaEdit.TextMate/12.0.0
-
-TextMateSharp
-By Daniel Peñalba
-Source: https://github.com/danipen/TextMateSharp
-License: MIT
-https://opensource.org/licenses/MIT
-
-TextMate grammars and themes come from TextMateSharp 2.0.3 and TextMateSharp.Grammars 2.0.3:
-https://www.nuget.org/packages/TextMateSharp/2.0.3
-https://www.nuget.org/packages/TextMateSharp.Grammars/2.0.3
-
-Onigwrap
-Copyright (c) 2024 Aikawa Yataro
-Source: https://github.com/aikawayataro/Onigwrap
-License: MIT
-https://opensource.org/licenses/MIT
-
-TextMateSharp 2.0.3 evaluates grammars through the Onigwrap 1.0.10 native regex wrapper:
-https://www.nuget.org/packages/Onigwrap/1.0.10
-
-UTF.Unknown
-Copyright (c) Julian Verdurmen, Rustam Sayfutdinov, Rudi Pettazzi, Shy Shalom
-Source: https://github.com/CharsetDetector/UTF-unknown
-License: Mozilla Public License 1.1
-https://www.mozilla.org/en-US/MPL/1.1/
-
-The WinCatalog, DiskCatalogMaker and abeMeda catalog importers detect the character encoding of a report
-with UTF.Unknown 2.8.0:
-https://www.nuget.org/packages/UTF.Unknown/2.8.0
-
-The package is shipped unmodified as a separate assembly next to the plugins that use it. Its own license
-terms apply to it.
-
-Svg.Skia and related SVG packages
-Source: https://github.com/wieslawsoltes/Svg.Skia
-Licenses: MIT and Microsoft Public License (Svg.Custom)
-https://www.nuget.org/packages/Svg.Skia/4.9.1
-https://opensource.org/license/ms-pl
-
-Magick.NET
-Copyright Dirk Lemstra
-Source: https://github.com/dlemstra/Magick.NET
-License: Apache License 2.0
-https://www.apache.org/licenses/LICENSE-2.0
-
-The image metadata plugin uses Magick.NET-Q8-AnyCPU 15.1.1. Its upstream notice,
-including the ImageMagick license and the licenses of bundled native libraries
-such as LibRaw, accompanies the plugin as Magick.NET-NOTICE.txt.
-https://www.nuget.org/packages/Magick.NET-Q8-AnyCPU/15.1.1
-
-PdfPig
-Source: https://github.com/UglyToad/PdfPig
-License: Apache License 2.0
-
-Docnet.Core and PDFium
-Sources: https://github.com/GowenGit/docnet and https://pdfium.googlesource.com/pdfium/
-License: MIT (Docnet.Core) and BSD 3-Clause (PDFium)
-
-TagLibSharp
-Copyright (c) 2006-2022 Brian Nickel, Gabriel Burt, Aaron Bockover and contributors
-Source: https://github.com/mono/taglib-sharp
-Version: 2.3.0
-License: GNU Lesser General Public License 2.1 (LGPL-2.1-only)
-https://www.gnu.org/licenses/old-licenses/lgpl-2.1.txt
-Full license text: Licenses/LGPL-2.1.txt
-
-The audio metadata plugin reads tags and stream facts with TagLibSharp 2.3.0:
-https://www.nuget.org/packages/TagLibSharp/2.3.0
-TagLibSharp is distributed as a separate, unmodified assembly loaded from the plugin folder,
-is not statically linked into SkyCD, and can be replaced by the operator.
-
-SharpGLTF.Core
-Copyright (c) 2026 Vicente Penades
-Source: https://github.com/vpenades/SharpGLTF
-
-MIT License
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-
-SkyCD.Resource.Icons.LlmBackends and bundled artwork
-https://github.com/SkyCD/SkyCD.Resource.Icons.LlmBackends
-Colibrì, Jan, llama.cpp, Ollama, and vLLM artwork is resized proportionally and encoded as multi-frame ICO.
-
-SkyCD.Resource.Icons.LlmBackends library license
-MIT License
-
-Copyright (c) 2026 SkyCD contributors
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-
-llama.cpp license
-MIT License
-
-Copyright (c) 2023-2024 The ggml authors
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-
-Ollama license
-MIT License
-
-Copyright (c) Ollama
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-
-Jan license and attribution
-Jan
-
-Copyright 2025 Menlo Research
-
-This product includes software developed by Menlo Research (https://menlo.ai).
-
-Licensed under the Apache License, Version 2.0 (the "License");
-You may not use this file except in compliance with the License.
-You may obtain a copy of the License at
-
-    http://www.apache.org/licenses/LICENSE-2.0
-
-Unless required by applicable law or agreed to in writing, software
-distributed under the License is distributed on an "AS IS" BASIS,
-WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-See the License for the specific language governing permissions and
-limitations under the License.
-
-Attribution is requested in user-facing documentation and materials, where appropriate.
-
-Colibrì attribution
-colibri
-Copyright 2026 Vincenzo Fornaro
-
-Licensed under the Apache License, Version 2.0 (the "License");
-you may not use this file except in compliance with the License.
-You may obtain a copy of the License at
-
-    http://www.apache.org/licenses/LICENSE-2.0
-
-Unless required by applicable law or agreed to in writing, software
-distributed under the License is distributed on an "AS IS" BASIS,
-WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-See the License for the specific language governing permissions and
-limitations under the License.
-
-Third-party components bundled with this software and their licenses
-are listed in THIRD_PARTY_NOTICES.md.
-
-Colibrì, Jan, and vLLM Apache License 2.0
+Apache License 2.0
                                  Apache License
                            Version 2.0, January 2004
                         http://www.apache.org/licenses/
@@ -600,5 +308,3 @@ Colibrì, Jan, and vLLM Apache License 2.0
    Unless required by applicable law or agreed to in writing, software
    distributed under the License is distributed on an "AS IS" BASIS,
    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-   See the License for the specific language governing permissions and
-   limitations under the License.

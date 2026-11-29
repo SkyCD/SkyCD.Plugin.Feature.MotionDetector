@@ -45,7 +45,9 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           dotnet format --verify-no-changes --no-restore --verbosity minimal
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          dotnet test -c Release --no-restore -p:OpenCvNativeRuntime=$env:PACKAGE_RID
+          dotnet build -c Release --no-restore -p:OpenCvNativeRuntime=$env:PACKAGE_RID
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          dotnet test -c Release --no-build --no-restore -p:OpenCvNativeRuntime=$env:PACKAGE_RID
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
       - name: Pack marketplace payload
         shell: pwsh
@@ -60,7 +62,8 @@ jobs:
           $project = 'src/SkyCD.Plugin.Feature.MotionDetector/SkyCD.Plugin.Feature.MotionDetector.csproj'
           dotnet pack $project -c Release --no-restore --output artifacts -p:OpenCvNativeRuntime=$env:PACKAGE_RID -p:PackageVersion="$version.$env:PACKAGE_SLOT"
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          ./tools/check-package.ps1 (Get-Item artifacts/*.nupkg) $env:PACKAGE_RID
+          dotnet run --project tools/SkyCD.MotionDetector.CheckPackage -c Release --no-build -- (Get-Item artifacts/*.nupkg).FullName $env:PACKAGE_RID
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
       - uses: actions/upload-artifact@v7
         with:
           name: motion-detector-${{ matrix.rid }}

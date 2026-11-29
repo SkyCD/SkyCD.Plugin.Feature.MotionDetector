@@ -1,6 +1,6 @@
 # Bundled library licenses
 
-The Motion Detector plugin is MIT-licensed. See the [plugin license](../LICENSE), [upstream notice](../UPSTREAM-LICENSE), and [third-party notices](../THIRD-PARTY-NOTICES.txt).
+The Motion Detector plugin is MIT-licensed. See the [plugin license](../LICENSE) and [third-party notices](../THIRD-PARTY-NOTICES.txt), which include the original SkyCD notice.
 
 | License text | Bundled library |
 | --- | --- |
