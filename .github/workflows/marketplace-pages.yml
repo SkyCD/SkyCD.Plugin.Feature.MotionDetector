@@ -42,7 +42,7 @@ jobs:
         run: |
           gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" > releases.json
           dotnet run --project tools/SkyCD.MotionDetector.MarketplaceFeed -c Release -- releases.json _site "$BASE_URL"
-      - uses: actions/upload-pages-artifact@v4
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: _site
       - uses: actions/deploy-pages@v4
