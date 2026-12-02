@@ -494,6 +494,23 @@ public sealed class MotionDetectorTests
     }
 
     [Fact]
+    public void UniversalRuntime_UsesCurrentPlatformAndRejectsOtherArchitectures()
+    {
+        using var workspace = new TestWorkspace();
+        var foreign = Path.Combine(workspace.Root, "runtimes", "unsupported-architecture", "native");
+        System.IO.Directory.CreateDirectory(foreign);
+        File.WriteAllBytes(Path.Combine(foreign, NativeOpenCv.LibraryFileName), []);
+
+        Assert.Null(NativeOpenCv.ResolveNativeDirectory(workspace.Root));
+
+        var current = Path.Combine(workspace.Root, "runtimes", NativeOpenCv.RuntimeIdentifier, "native");
+        System.IO.Directory.CreateDirectory(current);
+        File.WriteAllBytes(Path.Combine(current, NativeOpenCv.LibraryFileName), []);
+
+        Assert.Equal(current, NativeOpenCv.ResolveNativeDirectory(workspace.Root));
+    }
+
+    [Fact]
     public void BundledOpenCvRuntime_LoadsOnTheCurrentPlatform()
     {
         Assert.True(NativeOpenCv.EnsureLoaded(),

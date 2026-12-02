@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Runtime.InteropServices;
 using FFmpeg.AutoGen.Bindings.DynamicallyLoaded;
+using SkyCD.Plugin.Feature.MotionDetector.Configuration;
 
 namespace SkyCD.Plugin.Feature.MotionDetector.Capture;
 
@@ -13,7 +14,9 @@ internal static class BundledFfmpeg
 
     private static bool LoadLibraries()
     {
-        var folder = Path.Combine(Path.GetDirectoryName(typeof(BundledFfmpeg).Assembly.Location)!, "mp4-codecs");
+        var directory = Path.GetDirectoryName(typeof(BundledFfmpeg).Assembly.Location)!;
+        var runtimeFolder = Path.Combine(directory, "runtimes", NativeOpenCv.RuntimeIdentifier, "native", "mp4-codecs");
+        var folder = Directory.Exists(runtimeFolder) ? runtimeFolder : Path.Combine(directory, "mp4-codecs");
         if (OperatingSystem.IsWindows())
         {
             // Load package-local dependencies before the muxer or decoder needs them by basename.
