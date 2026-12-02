@@ -15,6 +15,7 @@ using SkyCD.Plugin.Feature.MotionDetector.Detectors;
 using SkyCD.Plugin.Feature.MotionDetector.Models;
 using SkyCD.Plugin.Feature.MotionDetector.Views;
 using SkyCD.SDK.Capabilities;
+using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.Sources;
 using SkyCD.SDK.Capabilities.Configuration;
 using SkyCD.SDK.Capabilities.Menu;
@@ -358,6 +359,81 @@ public sealed class MotionDetectorTests
         Assert.Equal(added, Assert.Single(new PluginStateStore(storage).LoadSources()));
         Assert.Equal("selected", new PluginStateStore(storage).GetSourceParent(added.SourceId));
         Assert.Contains(host.Messages, message => message.Contains(MotionDetectorKeys.SourceAdded, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task CatalogLifecycle_UsesTheCurrentCatalogAndResumesOnlyItsSources()
+    {
+        using var workspace = new TestWorkspace();
+        Assert.True(NativeOpenCv.EnsureLoaded());
+        using var frame = new Mat(72, 96, MatType.CV_8UC3);
+        using var clip = new VideoClipWriter(workspace.Root, DateTimeOffset.UtcNow,
+            new CaptureOutputSettings(CaptureOutputFormat.AVI), frame.Size(), 10);
+        for (var index = 0; index < 30; index++)
+        {
+            frame.SetTo(Scalar.All(index % 2 == 0 ? 20 : 230));
+            clip.Write(frame);
+        }
+
+        var source = Source("catalog-a-source") with
+        {
+            KindId = CaptureSourceKinds.File,
+            Location = clip.Complete(),
+            DestinationFolder = workspace.GetPath("captures-a")
+        };
+        var catalogA = new FakeStorage();
+        var catalogB = new FakeStorage();
+        var storage = new CatalogStorage { Current = catalogA };
+        var store = new PluginStateStore(catalogA);
+        var detector = new SourceDetectorSettings(DetectorCatalog.FrameDifference,
+            new Dictionary<string, double> { ["threshold"] = 40 });
+        var output = new CaptureOutputSettings(RetentionGigabytes: 2m);
+        store.SaveSettings(detector, output);
+        store.SaveSource(source);
+        var host = new FakeHost { IsCatalogOpen = true };
+        var plugin = new MotionDetectorPlugin();
+        plugin.InitializeStorage(storage);
+        plugin.InitializeSourceFactoryHost(host);
+
+        try
+        {
+            await plugin.ActivateAsync();
+            var firstImport = await host.FinalizedFrame.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            Assert.Equal(source.SourceId, firstImport.Properties[ICaptureCatalogPlacement.SourceIdProperty]);
+
+            host.IsCatalogOpen = false;
+            storage.Current = null;
+            plugin.OnCatalogLifecycle(CatalogLifecycle.Closed, null);
+            Assert.Empty(plugin.GetSources());
+
+            var catalogBImport = host.NextFinalizedFrame();
+            storage.Current = catalogB;
+            host.IsCatalogOpen = true;
+            plugin.OnCatalogLifecycle(CatalogLifecycle.Opened, "catalog-b");
+            Assert.Empty(plugin.GetSources());
+            Assert.Equal(new CaptureOutputSettings(), plugin.GetOutputSettings());
+            Assert.Equal(PluginStateStore.DefaultSettings().Parameters, plugin.GetDetectorSettings().Parameters);
+            var noImportWindow = Task.Delay(1500);
+            Assert.Same(noImportWindow, await Task.WhenAny(catalogBImport, noImportWindow));
+
+            host.IsCatalogOpen = false;
+            storage.Current = null;
+            plugin.OnCatalogLifecycle(CatalogLifecycle.Closed, null);
+
+            var resumedImport = host.NextFinalizedFrame();
+            storage.Current = catalogA;
+            host.IsCatalogOpen = true;
+            plugin.OnCatalogLifecycle(CatalogLifecycle.Opened, "catalog-a");
+            Assert.Equal(source, Assert.Single(plugin.GetSources()));
+            Assert.Equal(output, plugin.GetOutputSettings());
+            Assert.Equal(40, plugin.GetDetectorSettings().Parameters["threshold"]);
+            var resumed = await resumedImport.WaitAsync(TimeSpan.FromSeconds(10));
+            Assert.Equal(source.SourceId, resumed.Properties[ICaptureCatalogPlacement.SourceIdProperty]);
+        }
+        finally
+        {
+            await plugin.DeactivateAsync();
+        }
     }
 
     [Fact]
@@ -744,8 +820,14 @@ public sealed class MotionDetectorTests
         public List<string> Messages { get; } = [];
         public TaskCompletionSource<SourceFile> ImportedFrame { get; } =
             new(TaskCreationOptions.RunContinuationsAsynchronously);
-        public TaskCompletionSource<SourceFile> FinalizedFrame { get; } =
+        public TaskCompletionSource<SourceFile> FinalizedFrame { get; private set; } =
             new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public Task<SourceFile> NextFinalizedFrame()
+        {
+            FinalizedFrame = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            return FinalizedFrame.Task;
+        }
 
         public Task ImportSourceFilesAsync(IReadOnlyList<SourceFile> files,
             CancellationToken cancellationToken = default)
@@ -767,6 +849,14 @@ public sealed class MotionDetectorTests
             Messages.Add(message);
             return Task.CompletedTask;
         }
+    }
+
+    private sealed class CatalogStorage : IPluginStorageApi
+    {
+        public IPluginStorageApi? Current { get; set; }
+
+        public IPluginCollection OpenCollection(string name) =>
+            (Current ?? throw new InvalidOperationException("No catalog is open.")).OpenCollection(name);
     }
 
     private sealed class FakeStorage : IPluginStorageApi

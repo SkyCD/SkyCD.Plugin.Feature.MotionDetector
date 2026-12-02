@@ -34,13 +34,13 @@ internal sealed class DestinationWatcher : IDisposable
     private readonly Channel<(string Path, bool Expired, bool Temporary)> pending =
         Channel.CreateUnbounded<(string, bool, bool)>();
     private readonly HashSet<string> known = new(StringComparer.OrdinalIgnoreCase);
-    private readonly CancellationTokenSource cancellation = new();
+    private readonly CancellationTokenSource cancellation;
     private readonly Task pump;
     private bool disposed;
 
     public DestinationWatcher(SourceConfiguration source, ISourceFactoryHostApi host, Action<string> report,
         string? catalogParentId = null, (double Latitude, double Longitude)? coordinates = null,
-        string? captureDirectory = null)
+        string? captureDirectory = null, CancellationToken catalogToken = default)
     {
         this.source = source;
         this.host = host;
@@ -66,6 +66,7 @@ internal sealed class DestinationWatcher : IDisposable
             watcher.Renamed += OnRenamed;
             watcher.EnableRaisingEvents = true;
         }
+        cancellation = CancellationTokenSource.CreateLinkedTokenSource(catalogToken);
         pump = Task.Run(PumpAsync);
     }
 
@@ -143,6 +144,7 @@ internal sealed class DestinationWatcher : IDisposable
                 var batch = new List<SourceFile>(MaxBatch);
                 while (batch.Count < MaxBatch && pending.Reader.TryRead(out var pendingFile))
                 {
+                    cancellation.Token.ThrowIfCancellationRequested();
                     if (pendingFile.Expired)
                     {
                         // A prior item in the same batch may have disappeared before import.
@@ -183,6 +185,7 @@ internal sealed class DestinationWatcher : IDisposable
 
                 try
                 {
+                    cancellation.Token.ThrowIfCancellationRequested();
                     await host.ImportSourceFilesAsync(batch, cancellation.Token).ConfigureAwait(false);
                 }
                 catch (OperationCanceledException) when (cancellation.IsCancellationRequested)

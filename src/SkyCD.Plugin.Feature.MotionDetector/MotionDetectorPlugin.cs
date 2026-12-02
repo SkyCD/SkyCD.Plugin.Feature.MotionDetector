@@ -49,6 +49,7 @@ public sealed class MotionDetectorPlugin : IPluginCapability, IActivatablePlugin
     private bool activated;
     private bool suspended;
     private bool loaded;
+    private CancellationTokenSource catalogLifetime = new();
 
     /// <inheritdoc />
     public event EventHandler? SourcesChanged;
@@ -95,7 +96,7 @@ public sealed class MotionDetectorPlugin : IPluginCapability, IActivatablePlugin
         get
         {
             var host = captureHost;
-            return host is { IsCatalogOpen: true } && storage is not null;
+            return !Volatile.Read(ref suspended) && host is { IsCatalogOpen: true } && storage is not null;
         }
     }
 
@@ -143,23 +144,30 @@ public sealed class MotionDetectorPlugin : IPluginCapability, IActivatablePlugin
     /// <inheritdoc />
     public void OnCatalogLifecycle(CatalogLifecycle lifecycle, string? catalogPath)
     {
-        if (lifecycle == CatalogLifecycle.Closed)
-        {
-            suspended = true;
-            _ = StopAllAsync();
-            return;
-        }
-
-        if (lifecycle != CatalogLifecycle.Opened)
+        if (lifecycle is not (CatalogLifecycle.Closed or CatalogLifecycle.Opened))
         {
             return;
         }
 
-        suspended = false;
-        if (Volatile.Read(ref activated))
+        lock (gate)
         {
-            _ = SyncRuntimeAsync();
+            // Cancel queued imports immediately while the old capture loops wind down asynchronously.
+            catalogLifetime.Cancel();
+            catalogLifetime.Dispose();
+            catalogLifetime = new CancellationTokenSource();
+            Volatile.Write(ref suspended, lifecycle == CatalogLifecycle.Closed);
+            sources.Clear();
+            settings = PluginStateStore.DefaultSettings();
+            outputSettings = new CaptureOutputSettings();
+            loaded = false;
+            if (IsCatalogAvailable)
+            {
+                TryLoadState();
+            }
         }
+
+        _ = lifecycle == CatalogLifecycle.Closed ? StopAllAsync() : RestartRunnersAsync();
+        SourcesChanged?.Invoke(this, EventArgs.Empty);
     }
 
     /// <inheritdoc />
@@ -271,7 +279,12 @@ public sealed class MotionDetectorPlugin : IPluginCapability, IActivatablePlugin
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(draft);
-        var store = RequireStore();
+        CancellationToken catalogToken;
+        lock (gate)
+        {
+            RequireOpenCatalog();
+            catalogToken = catalogLifetime.Token;
+        }
         var label = string.IsNullOrWhiteSpace(draft.Label) ? draft.KindId : draft.Label.Trim();
         var configuration = new SourceConfiguration(
             Guid.NewGuid().ToString("N"),
@@ -288,17 +301,18 @@ public sealed class MotionDetectorPlugin : IPluginCapability, IActivatablePlugin
                 ? await PublicWebcamDirectory.FindCoordinatesAsync(configuration.Location).ConfigureAwait(false)
                 : null;
             cancellationToken.ThrowIfCancellationRequested();
-            store.SaveSource(configuration, catalogParentId, coordinates);
+            lock (gate)
+            {
+                catalogToken.ThrowIfCancellationRequested();
+                RequireOpenCatalog();
+                RequireStore().SaveSource(configuration, catalogParentId, coordinates);
+                sources.Add(configuration);
+            }
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException
                                               or ArgumentException or NotSupportedException)
         {
             throw new MotionDetectorSourceException(label);
-        }
-
-        lock (gate)
-        {
-            sources.Add(configuration);
         }
 
         await SyncRuntimeAsync().ConfigureAwait(false);
@@ -311,11 +325,13 @@ public sealed class MotionDetectorPlugin : IPluginCapability, IActivatablePlugin
     public async Task RemoveSourceAsync(string sourceId, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(sourceId);
-        var store = RequireStore();
+        cancellationToken.ThrowIfCancellationRequested();
         CaptureSourceRunner? runner = null;
         SourceConfiguration? removed = null;
         lock (gate)
         {
+            RequireOpenCatalog();
+            RequireStore().DeleteSource(sourceId);
             if (runners.Remove(sourceId, out var existing))
             {
                 runner = existing;
@@ -331,7 +347,6 @@ public sealed class MotionDetectorPlugin : IPluginCapability, IActivatablePlugin
             runner.Dispose();
         }
 
-        store.DeleteSource(sourceId);
         SourcesChanged?.Invoke(this, EventArgs.Empty);
         if (removed is not null)
         {
@@ -369,25 +384,24 @@ public sealed class MotionDetectorPlugin : IPluginCapability, IActivatablePlugin
     {
         ArgumentNullException.ThrowIfNull(updated);
         cancellationToken.ThrowIfCancellationRequested();
-        var store = RequireStore();
         var detectorId = updated.DetectorId ?? DetectorCatalog.FrameDifference;
         var normalized = new SourceDetectorSettings(
             detectorId,
             DetectorCatalog.Normalize(detectorId, updated.Parameters));
         try
         {
-            store.SaveSettings(normalized, output);
+            lock (gate)
+            {
+                RequireOpenCatalog();
+                RequireStore().SaveSettings(normalized, output);
+                settings = normalized;
+                outputSettings = output;
+            }
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException
                                               or ArgumentException or NotSupportedException)
         {
             throw new MotionDetectorSettingsException();
-        }
-
-        lock (gate)
-        {
-            settings = normalized;
-            outputSettings = output;
         }
 
         await RestartRunnersAsync().ConfigureAwait(false);
@@ -434,18 +448,20 @@ public sealed class MotionDetectorPlugin : IPluginCapability, IActivatablePlugin
             ? new PluginStateStore(storage)
             : throw new MotionDetectorSettingsException();
 
+    private void RequireOpenCatalog()
+    {
+        if (!IsCatalogAvailable)
+        {
+            throw new MotionDetectorSettingsException();
+        }
+    }
+
     private async Task SyncRuntimeAsync()
     {
         await syncGate.WaitAsync().ConfigureAwait(false);
         try
         {
-            if (!Volatile.Read(ref activated) || suspended || !IsCatalogAvailable)
-            {
-                await StopRunnersLockedAsync(keep: []).ConfigureAwait(false);
-                return;
-            }
-
-            if (!TryLoadState())
+            if (!Volatile.Read(ref activated) || !IsCatalogAvailable)
             {
                 await StopRunnersLockedAsync(keep: []).ConfigureAwait(false);
                 return;
@@ -454,8 +470,15 @@ public sealed class MotionDetectorPlugin : IPluginCapability, IActivatablePlugin
             List<CaptureSourceRunner> stops = [];
             List<(CaptureSourceRunner Runner, SourceConfiguration Source, string? Parent,
                 (double Latitude, double Longitude)? Coordinates)> starts = [];
+            CancellationToken catalogToken;
             lock (gate)
             {
+                if (!IsCatalogAvailable || !TryLoadState())
+                {
+                    return;
+                }
+
+                catalogToken = catalogLifetime.Token;
                 foreach (var (sourceId, runner) in runners.ToArray())
                 {
                     if (sources.All(source => source.SourceId != sourceId))
@@ -476,7 +499,7 @@ public sealed class MotionDetectorPlugin : IPluginCapability, IActivatablePlugin
                     var coordinates = RequireStore().GetSourceCoordinates(source.SourceId);
                     var runner = new CaptureSourceRunner(source, GetDetectorSettings, RequireHost(), Report,
                         parent, coordinates, GetOutputSettings(),
-                        destination => _ = ShowDiskFullAsync(destination));
+                        destination => _ = ShowDiskFullAsync(destination), catalogToken);
                     runners[source.SourceId] = runner;
                     starts.Add((runner, source, parent, coordinates));
                 }
@@ -490,12 +513,23 @@ public sealed class MotionDetectorPlugin : IPluginCapability, IActivatablePlugin
 
             foreach (var (runner, source, parent, coordinates) in starts)
             {
+                if (catalogToken.IsCancellationRequested)
+                {
+                    break;
+                }
+
                 if (captureHost is ISourceFactoryFolderHost folders)
                 {
                     await folders.SetSourceFolderConfigurationAsync(source, parent,
                         BuildSourceFolderConfiguration(source, coordinates)).ConfigureAwait(false);
                 }
-                runner.Start();
+                lock (gate)
+                {
+                    if (runners.TryGetValue(source.SourceId, out var current) && current == runner)
+                    {
+                        runner.Start();
+                    }
+                }
             }
         }
         finally
@@ -599,12 +633,9 @@ public sealed class MotionDetectorPlugin : IPluginCapability, IActivatablePlugin
 
     private bool TryLoadState()
     {
-        lock (gate)
+        if (loaded)
         {
-            if (loaded)
-            {
-                return true;
-            }
+            return true;
         }
 
         if (storage is null)
@@ -618,14 +649,11 @@ public sealed class MotionDetectorPlugin : IPluginCapability, IActivatablePlugin
             var loadedSources = store.LoadSources();
             var loadedSettings = store.LoadSettings();
             var loadedOutput = store.LoadOutputSettings();
-            lock (gate)
-            {
-                sources.Clear();
-                sources.AddRange(loadedSources);
-                settings = loadedSettings;
-                outputSettings = loadedOutput;
-                loaded = true;
-            }
+            sources.Clear();
+            sources.AddRange(loadedSources);
+            settings = loadedSettings;
+            outputSettings = loadedOutput;
+            loaded = true;
 
             return true;
         }

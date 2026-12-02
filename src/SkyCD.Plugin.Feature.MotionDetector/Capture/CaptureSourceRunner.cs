@@ -39,7 +39,8 @@ internal sealed class CaptureSourceRunner : IDisposable
     private readonly string fileSourceId;
     private readonly CaptureRetention retention;
     private bool diskFullReported;
-    private readonly CancellationTokenSource cancellation = new();
+    private readonly CancellationTokenSource cancellation;
+    private readonly CancellationToken catalogToken;
     private DestinationWatcher? watcher;
     private Task? loop;
     private int started;
@@ -48,7 +49,7 @@ internal sealed class CaptureSourceRunner : IDisposable
     public CaptureSourceRunner(SourceConfiguration source, Func<SourceDetectorSettings> settings,
         ISourceFactoryHostApi host, Action<string> report, string? catalogParentId = null,
         (double Latitude, double Longitude)? coordinates = null, CaptureOutputSettings? output = null,
-        Action<string>? reportDiskFull = null)
+        Action<string>? reportDiskFull = null, CancellationToken catalogToken = default)
     {
         this.source = source;
         this.settings = settings;
@@ -58,6 +59,8 @@ internal sealed class CaptureSourceRunner : IDisposable
         this.coordinates = coordinates;
         this.output = output ?? new CaptureOutputSettings();
         this.reportDiskFull = reportDiskFull;
+        this.catalogToken = catalogToken;
+        cancellation = CancellationTokenSource.CreateLinkedTokenSource(catalogToken);
         fileSourceId = Guid.TryParse(source.SourceId, out var id)
             ? id.ToString("N")
             : Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(source.SourceId)));
@@ -71,7 +74,7 @@ internal sealed class CaptureSourceRunner : IDisposable
 
     public void Start()
     {
-        if (Interlocked.Exchange(ref started, 1) == 1)
+        if (catalogToken.IsCancellationRequested || Interlocked.Exchange(ref started, 1) == 1)
         {
             return;
         }
@@ -80,7 +83,8 @@ internal sealed class CaptureSourceRunner : IDisposable
         {
             Directory.CreateDirectory(captureDirectory);
             CaptureRetention.EnsureRegularDirectory(captureDirectory);
-            watcher = new DestinationWatcher(source, host, Report, catalogParentId, coordinates, captureDirectory);
+            watcher = new DestinationWatcher(source, host, Report, catalogParentId, coordinates, captureDirectory,
+                catalogToken);
         }
         catch (Exception exception) when (exception is System.IO.IOException or UnauthorizedAccessException
                                               or ArgumentException or NotSupportedException)
