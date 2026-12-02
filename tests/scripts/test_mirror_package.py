@@ -45,6 +45,28 @@ elif sys.argv[2] == 'download':
     shutil.copyfile(os.environ['FIXTURE'], sys.argv[sys.argv.index('--dir') + 1] + '/' + asset)
 else: sys.exit(2)
 ''',
+    "curl": '''#!/usr/bin/env python3
+import json, os, shutil, sys
+assert '--location' in sys.argv and '--location-trusted' not in sys.argv
+assert sys.argv[sys.argv.index('--user') + 1] == 'test-actor:test-token'
+assert sys.argv[sys.argv.index('--proto-redir') + 1] == '=https'
+if os.environ.get('REGISTRY_UNREADABLE'):
+    print('Registry content unavailable', file=sys.stderr)
+    sys.exit(22)
+output = sys.argv[sys.argv.index('--output') + 1]
+url = sys.argv[-1]
+if url == 'https://nuget.pkg.github.com/SkyCD/index.json':
+    root = 'https://nuget.pkg.github.com/SkyCD/download/'
+    if os.environ.get('UNTRUSTED_RESOURCE'): root = 'https://untrusted.example/'
+    with open(output, 'w') as destination:
+        json.dump({'resources': [{'@type': 'PackageBaseAddress/3.0.0', '@id': root}]}, destination)
+else:
+    assert url == ('https://nuget.pkg.github.com/SkyCD/download/'
+                   'skycd.plugin.feature.motiondetector/3.0.2/skycd.plugin.feature.motiondetector.3.0.2.nupkg')
+    shutil.copyfile(os.environ['FIXTURE'], output)
+    if os.environ.get('REGISTRY_MISMATCH'):
+        with open(output, 'ab') as destination: destination.write(b'different-registry-bytes')
+''',
     "dotnet": '''#!/usr/bin/env python3
 import hashlib, json, os, subprocess, sys
 if sys.argv[1:3] == ['nuget', 'push']:
@@ -76,11 +98,12 @@ class MirrorPackageTests(unittest.TestCase):
             command.chmod(0o755)
         self.environment = {
             key: value for key, value in os.environ.items()
-            if key not in ("BAD_ANCESTOR", "DRAFT", "PRERELEASE")
+            if key not in ("BAD_ANCESTOR", "DRAFT", "PRERELEASE", "REGISTRY_UNREADABLE", "REGISTRY_MISMATCH", "UNTRUSTED_RESOURCE")
         }
         self.environment.update({
             "PATH": str(commands) + os.pathsep + os.environ["PATH"],
             "GH_TOKEN": "test-token",
+            "GITHUB_ACTOR": "test-actor",
             "GITHUB_REPOSITORY": "SkyCD/SkyCD.Plugin.Feature.MotionDetector",
             "FIXTURE": str(self.asset),
             "PUSH_LOG": str(self.push_log),
@@ -128,13 +151,31 @@ class MirrorPackageTests(unittest.TestCase):
 
     def test_retry_uses_duplicate_safe_push_and_preserves_bytes(self):
         # The fake push checks --skip-duplicate on both attempts. GitHub's HTTP
-        # duplicate handling belongs to NuGet; no package is published here.
+        # duplicate handling belongs to NuGet; both attempts verify registry bytes.
         for _ in range(2):
             result = self.mirror()
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         pushes = self.push_log.read_text().splitlines()
         self.assertEqual(len(pushes), 2)
         self.assertEqual(pushes[0], pushes[1])
+
+    def test_duplicate_with_different_registry_bytes_fails_closed(self):
+        result = self.mirror(REGISTRY_MISMATCH="1")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Registry package bytes differ", result.stderr)
+        self.assertTrue(self.push_log.exists())
+        self.assertNotIn("test-token", result.stdout + result.stderr)
+
+    def test_unreadable_registry_content_fails_closed(self):
+        result = self.mirror(REGISTRY_UNREADABLE="1")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertNotIn("test-token", result.stdout + result.stderr)
+
+    def test_untrusted_registry_resource_fails_closed(self):
+        result = self.mirror(UNTRUSTED_RESOURCE="1")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("not a trusted HTTPS endpoint", result.stderr)
+        self.assertNotIn("test-token", result.stdout + result.stderr)
 
     def test_rejects_invalid_tag(self):
         for tag in ["v3.0.2;bad", "v3.00.2", "v2.0.2", "v3.0.2-preview"]:

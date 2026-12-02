@@ -43,7 +43,10 @@ with zipfile.ZipFile(sys.argv[1]) as package:
         raise SystemExit('Release package identity does not match the requested tag.')
 PY
 dotnet run --project tools/SkyCD.MotionDetector.CheckPackage -c Release -- "$workspace/$asset" all
-# GitHub returns HTTP 409 for a previously published version; skip duplicates makes retries safe.
+# HTTP 409 is safe only when the registry serves the same bytes. Verify after
+# every push, including duplicate skips, so conflicts and unreadable content fail closed.
 dotnet nuget push "$workspace/$asset" \
   --source "https://nuget.pkg.github.com/${GITHUB_REPOSITORY%%/*}/index.json" \
   --api-key "$GH_TOKEN" --skip-duplicate
+
+bash tools/scripts/verify-registry-package.sh "$workspace/$asset" "${GITHUB_REPOSITORY%%/*}" "$package_id" "$version"
