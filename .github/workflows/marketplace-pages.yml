@@ -3,7 +3,7 @@ name: Publish marketplace feed
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/marketplace-pages.yml', 'tools/SkyCD.MotionDetector.MarketplaceFeed/**']
+    paths: ['.github/workflows/marketplace-pages.yml', 'tools/SkyCD.MotionDetector.MarketplaceFeed/**', 'tools/scripts/should-publish-feed.py']
   workflow_run:
     workflows: [Motion Detector packages]
     types: [completed]
@@ -19,8 +19,33 @@ permissions:
   id-token: write
 
 jobs:
+  release-status:
+    if: github.event_name == 'workflow_run'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      published: ${{ steps.release.outputs.published }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Check release publication independently of registry mirroring
+        id: release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          UPSTREAM_RUN_ID: ${{ github.event.workflow_run.id }}
+        run: |
+          set -euo pipefail
+          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/actions/runs/$UPSTREAM_RUN_ID/jobs?per_page=100" > jobs.json
+          published=$(python3 tools/scripts/should-publish-feed.py "$GITHUB_EVENT_PATH" jobs.json "$GITHUB_REPOSITORY")
+          echo "published=$published" >> "$GITHUB_OUTPUT"
+
   publish:
-    if: github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && startsWith(github.event.workflow_run.head_branch, 'v'))
+    needs: release-status
+    if: always() && (github.event_name != 'workflow_run' || needs.release-status.outputs.published == 'true')
     runs-on: ubuntu-latest
     environment:
       name: github-pages

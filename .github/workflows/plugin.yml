@@ -26,7 +26,7 @@ jobs:
         with:
           dotnet-version: 10.0.x
       - name: Test release mirroring without publishing
-        run: python3 tests/scripts/test_mirror_package.py
+        run: python3 -m unittest discover -s tests/scripts -p 'test_*.py' -v
 
   package:
     if: github.event_name != 'workflow_dispatch'
