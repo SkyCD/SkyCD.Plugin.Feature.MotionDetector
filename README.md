@@ -18,3 +18,5 @@ dotnet test -c Release --no-restore
 The SDK package is restored from the SkyCD GitHub Packages feed. Supply credentials with package read access if the feed requires authentication. The host supplies `SkyCD.SDK` and `SkyCD.UI` at runtime.
 
 See [LICENSE](LICENSE) for the plugin's MIT license and [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt) for the extracted code's original notice and bundled dependencies. The [library license index](Licenses/README.md) identifies which dependency each license text covers.
+
+Tagged releases also mirror the verified universal release asset to the SkyCD GitHub Packages NuGet feed. To mirror an existing release without rebuilding or replacing its asset, run **Motion Detector packages** with **Run workflow**, choose the main branch, and set `tag` to the published tag (for example `v3.0.2`). The workflow checks that the tag belongs to main and validates the downloaded package before pushing; an already published package version is skipped on retry.
