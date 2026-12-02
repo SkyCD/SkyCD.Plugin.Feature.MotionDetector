@@ -23,7 +23,7 @@ var platforms = new Dictionary<int, string>
 using var releases = JsonDocument.Parse(File.ReadAllText(args[0]));
 var output = args[1];
 var baseUrl = args[2].TrimEnd('/');
-var packages = new SortedDictionary<Version, (string Platform, string Url)>();
+var packages = new SortedDictionary<Version, (string[] Platforms, string Url, string MinHostVersion)>();
 foreach (var page in releases.RootElement.EnumerateArray())
 {
     foreach (var release in page.EnumerateArray())
@@ -38,13 +38,19 @@ foreach (var page in releases.RootElement.EnumerateArray())
             item => item.GetProperty("name").GetString()!,
             item => item.GetProperty("browser_download_url").GetString()!,
             StringComparer.Ordinal);
+        if (assets.TryGetValue($"{Package}.{version}.nupkg", out var universalUrl))
+        {
+            packages[version] = (platforms.Values.ToArray(), universalUrl, "3.0.1");
+            continue;
+        }
+
         var expected = platforms.Select(platform =>
             (Version: new Version(version.Major, version.Minor, version.Build, platform.Key), Platform: platform.Value)).ToArray();
         if (expected.Any(entry => !assets.ContainsKey($"{Package}.{entry.Version}.nupkg")))
             continue;
 
         foreach (var entry in expected)
-            packages[entry.Version] = (entry.Platform, assets[$"{Package}.{entry.Version}.nupkg"]);
+            packages[entry.Version] = ([entry.Platform], assets[$"{Package}.{entry.Version}.nupkg"], "3.0.0");
     }
 }
 
@@ -88,8 +94,8 @@ WriteJson(Path.Combine(output, "plugins.json"), new
             releases = versions.Reverse().Select(entry => new
             {
                 version = entry.Key.ToString(),
-                minHostVersion = "3.0.0",
-                platforms = new[] { entry.Value.Platform },
+                minHostVersion = entry.Value.MinHostVersion,
+                platforms = entry.Value.Platforms,
             }),
         },
     },

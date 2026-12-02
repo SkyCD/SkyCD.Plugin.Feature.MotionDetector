@@ -16,14 +16,13 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { runner: windows-latest, rid: win-x64, slot: 1 }
-          - { runner: ubuntu-latest, rid: linux-x64, slot: 3 }
-          - { runner: macos-latest, rid: osx-arm64, slot: 6 }
+          - { runner: windows-latest, rid: win-x64 }
+          - { runner: ubuntu-latest, rid: linux-x64 }
+          - { runner: macos-latest, rid: osx-arm64 }
     runs-on: ${{ matrix.runner }}
     env:
       NuGetPackageSourceCredentials_skycd: Username=${{ github.actor }};Password=${{ secrets.GITHUB_TOKEN }};ValidAuthenticationTypes=Basic
       PACKAGE_RID: ${{ matrix.rid }}
-      PACKAGE_SLOT: ${{ matrix.slot }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -51,7 +50,7 @@ jobs:
       - name: Pack marketplace payload
         shell: pwsh
         run: |
-          $version = '3.0.0'
+          $version = '3.0.2'
           if ($env:GITHUB_REF_TYPE -eq 'tag') {
             if ($env:GITHUB_REF_NAME -notmatch '^v(?<version>3\.[0-9]+\.[0-9]+)$') { throw 'Expected a v3.MINOR.PATCH tag.' }
             $version = $Matches.version
@@ -59,7 +58,7 @@ jobs:
             if ($LASTEXITCODE) { throw 'Release tags must point to main.' }
           }
           $project = 'src/SkyCD.Plugin.Feature.MotionDetector/SkyCD.Plugin.Feature.MotionDetector.csproj'
-          dotnet pack $project -c Release --no-restore --output artifacts -p:OpenCvNativeRuntime=$env:PACKAGE_RID -p:PackageVersion="$version.$env:PACKAGE_SLOT"
+          dotnet pack $project -c Release --no-restore --output artifacts -p:OpenCvNativeRuntime=$env:PACKAGE_RID -p:PackageVersion="$version"
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           dotnet run --project tools/SkyCD.MotionDetector.CheckPackage -c Release --no-build -- (Get-Item artifacts/*.nupkg).FullName $env:PACKAGE_RID
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
@@ -69,17 +68,88 @@ jobs:
           path: artifacts/*.nupkg
           if-no-files-found: error
 
+  aggregate:
+    needs: package
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: motion-detector-*
+          path: platform-packages
+      - name: Combine and verify universal package
+        shell: bash
+        run: |
+          set -euo pipefail
+          version=3.0.2
+          if [ "$GITHUB_REF_TYPE" = tag ]; then version="${GITHUB_REF_NAME#v}"; fi
+          mkdir -p artifacts
+          package="artifacts/SkyCD.Plugin.Feature.MotionDetector.$version.nupkg"
+          dotnet run --project tools/SkyCD.MotionDetector.CheckPackage -c Release -- --merge platform-packages "$package"
+          dotnet run --project tools/SkyCD.MotionDetector.CheckPackage -c Release --no-build -- "$package" all
+      - uses: actions/upload-artifact@v7
+        with:
+          name: motion-detector-universal
+          path: artifacts/*.nupkg
+          if-no-files-found: error
+
+  validate-universal:
+    needs: aggregate
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: windows-latest, rid: win-x64 }
+          - { runner: ubuntu-latest, rid: linux-x64 }
+          - { runner: macos-latest, rid: osx-arm64 }
+    runs-on: ${{ matrix.runner }}
+    env:
+      NuGetPackageSourceCredentials_skycd: Username=${{ github.actor }};Password=${{ secrets.GITHUB_TOKEN }};ValidAuthenticationTypes=Basic
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        with:
+          repository: SkyCD/SkyCD
+          ref: ef55130e6e19642605fbd71f14111bc636155990
+          path: .host/SkyCD
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/download-artifact@v8
+        with:
+          name: motion-detector-universal
+          path: packages
+      - name: Test installed universal payload
+        shell: pwsh
+        run: |
+          dotnet restore --locked-mode
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          dotnet build -c Release --no-restore -p:OpenCvNativeRuntime=${{ matrix.rid }}
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $output = 'tests/SkyCD.Plugin.Feature.MotionDetector.Tests/bin/Release/net10.0'
+          # Remove development native assets so they cannot conceal broken universal-package probing.
+          Get-ChildItem $output -File | Where-Object { $_.Name -match '^(OpenCvSharpExtern|libOpenCvSharpExtern|opencv_videoio_ffmpeg)' } | Remove-Item
+          Remove-Item "$output/mp4-codecs" -Recurse -Force
+          Remove-Item "$output/runtimes" -Recurse -Force
+          [System.IO.Compression.ZipFile]::ExtractToDirectory((Get-Item packages/*.nupkg).FullName, 'installed-package')
+          Copy-Item 'installed-package/lib/net10.0/*' $output -Recurse -Force
+          dotnet test -c Release --no-build --no-restore -p:OpenCvNativeRuntime=${{ matrix.rid }}
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+
   release:
     if: github.ref_type == 'tag'
-    needs: package
+    needs: validate-universal
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - uses: actions/download-artifact@v8
         with:
-          pattern: motion-detector-*
-          merge-multiple: true
+          name: motion-detector-universal
           path: packages
       - name: Publish immutable release assets
         env:

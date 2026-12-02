@@ -10,7 +10,7 @@ namespace SkyCD.Plugin.Feature.MotionDetector.Configuration;
 /// </summary>
 /// <remarks>
 /// Plugin assemblies are loaded with <c>Assembly.LoadFrom</c> rather than through the host's deps.json, so the
-/// default P/Invoke probing does not reach the platform library. The build places it next to
+/// default P/Invoke probing does not reach the platform library. Development builds place it next to
 /// <c>OpenCvSharp.dll</c>; preloading it by full path makes the later name-based P/Invoke resolve to that exact
 /// file. Linux packages also need their GTK stack for highgui, so a missing system library is reported as an
 /// unavailable runtime rather than an exception.
@@ -68,34 +68,21 @@ internal static class NativeOpenCv
             return null;
         }
 
+        return ResolveNativeDirectory(managedDirectory);
+    }
+
+    internal static string? ResolveNativeDirectory(string managedDirectory)
+    {
         if (File.Exists(Path.Combine(managedDirectory, LibraryFileName)))
         {
             return managedDirectory;
         }
 
-        // RID-less outputs keep package native assets under runtimes/<rid>/native.
-        var runtimeDirectory = Path.Combine(managedDirectory, "runtimes",
-            RuntimeInformation.RuntimeIdentifier, "native");
-        if (File.Exists(Path.Combine(runtimeDirectory, LibraryFileName)))
-        {
-            return runtimeDirectory;
-        }
-
-        var runtimesDirectory = Path.Combine(managedDirectory, "runtimes");
-        if (!Directory.Exists(runtimesDirectory))
-        {
-            return null;
-        }
-
-        foreach (var directory in Directory.EnumerateDirectories(runtimesDirectory, "native",
-                     SearchOption.AllDirectories))
-        {
-            if (File.Exists(Path.Combine(directory, LibraryFileName)))
-            {
-                return directory;
-            }
-        }
-
-        return null;
+        // A universal marketplace payload keeps each platform's native files separate.
+        var runtimeDirectory = Path.Combine(managedDirectory, "runtimes", RuntimeIdentifier, "native");
+        return File.Exists(Path.Combine(runtimeDirectory, LibraryFileName)) ? runtimeDirectory : null;
     }
+
+    internal static string RuntimeIdentifier =>
+        $"{(OperatingSystem.IsWindows() ? "win" : OperatingSystem.IsMacOS() ? "osx" : "linux")}-{RuntimeInformation.ProcessArchitecture.ToString().ToLowerInvariant()}";
 }
