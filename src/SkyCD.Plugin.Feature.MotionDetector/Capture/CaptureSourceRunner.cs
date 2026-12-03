@@ -13,6 +13,8 @@ using SkyCD.Plugin.Feature.MotionDetector.Models;
 using SkyCD.SDK.Capabilities.Sources;
 using SkyCD.UI.Localization;
 
+using SkyCD.SDK.Capabilities.Logging;
+
 namespace SkyCD.Plugin.Feature.MotionDetector.Capture;
 
 /// <summary>
@@ -38,6 +40,7 @@ internal sealed class CaptureSourceRunner : IDisposable
     private readonly string captureDirectory;
     private readonly string fileSourceId;
     private readonly CaptureRetention retention;
+    private readonly IPluginLogger? logger;
     private bool diskFullReported;
     private readonly CancellationTokenSource cancellation;
     private readonly CancellationToken catalogToken;
@@ -49,7 +52,8 @@ internal sealed class CaptureSourceRunner : IDisposable
     public CaptureSourceRunner(SourceConfiguration source, Func<SourceDetectorSettings> settings,
         ISourceFactoryHostApi host, Action<string> report, string? catalogParentId = null,
         (double Latitude, double Longitude)? coordinates = null, CaptureOutputSettings? output = null,
-        Action<string>? reportDiskFull = null, CancellationToken catalogToken = default)
+        Action<string>? reportDiskFull = null, CancellationToken catalogToken = default,
+        IPluginLogger? logger = null)
     {
         this.source = source;
         this.settings = settings;
@@ -60,6 +64,7 @@ internal sealed class CaptureSourceRunner : IDisposable
         this.output = output ?? new CaptureOutputSettings();
         this.reportDiskFull = reportDiskFull;
         this.catalogToken = catalogToken;
+        this.logger = logger;
         cancellation = CancellationTokenSource.CreateLinkedTokenSource(catalogToken);
         fileSourceId = Guid.TryParse(source.SourceId, out var id)
             ? id.ToString("N")
@@ -93,12 +98,14 @@ internal sealed class CaptureSourceRunner : IDisposable
             {
                 ReportDiskFull();
             }
+            logger?.Log(PluginLogLevel.Warning, "The capture output directory could not be opened.");
             Interlocked.Exchange(ref started, 0);
             Report(LocalizationService.Current.Format(MotionDetectorKeys.DestinationMissing,
                 source.DestinationFolder));
             return;
         }
 
+        logger?.Log(PluginLogLevel.Debug, "Starting a motion capture loop.");
         loop = Task.Run(RunAsync);
     }
 
@@ -119,6 +126,7 @@ internal sealed class CaptureSourceRunner : IDisposable
             : ReconnectDelay;
         if (!NativeOpenCv.EnsureLoaded())
         {
+            logger?.Log(PluginLogLevel.Warning, "Motion capture cannot start because the native decoder is unavailable.");
             Report(LocalizationService.Current.Get(MotionDetectorKeys.NativeUnavailable));
             return;
         }
@@ -341,6 +349,11 @@ internal sealed class CaptureSourceRunner : IDisposable
             return;
         }
 
+        if (logger?.IsEnabled(PluginLogLevel.Warning) == true)
+        {
+            logger.Log(PluginLogLevel.Warning, $"Motion capture could not write output ({exception.GetType().Name}).");
+        }
+
         Report(exception is Mp4EncoderUnavailableException
             ? LocalizationService.Current.Get(MotionDetectorKeys.Mp4EncoderUnavailable)
             : LocalizationService.Current.Format(MotionDetectorKeys.FrameWriteFailed, source.DestinationFolder));
@@ -354,6 +367,7 @@ internal sealed class CaptureSourceRunner : IDisposable
         }
 
         diskFullReported = true;
+        logger?.Log(PluginLogLevel.Warning, "Motion capture stopped writing because the destination disk is full.");
         Report(LocalizationService.Current.Format(MotionDetectorKeys.DiskFull, source.DestinationFolder));
         reportDiskFull?.Invoke(source.DestinationFolder);
     }

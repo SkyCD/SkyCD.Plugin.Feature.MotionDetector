@@ -18,6 +18,7 @@ using SkyCD.SDK.Capabilities.Sources;
 using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.Configuration;
 using SkyCD.SDK.Capabilities.Storage;
+using SkyCD.SDK.Capabilities.Logging;
 using SkyCD.SDK.Capabilities.Ui;
 using SkyCD.SDK.Localization;
 using SkyCD.UI.Capture;
@@ -32,7 +33,7 @@ namespace SkyCD.Plugin.Feature.MotionDetector;
 public sealed class MotionDetectorPlugin : IPluginCapability, IActivatablePluginCapability,
     ISourceFactoryPluginCapability, ISourceFactoryHostConsumer, IPluginStorageConsumer,
     IPluginConfigurationCapability, ILocalizationPluginCapability, ICatalogLifecyclePluginCapability,
-    ILiveCapturePreview, ICaptureUrlExamples, ICaptureCatalogPlacement, IHostDialogConsumer
+    ILiveCapturePreview, ICaptureUrlExamples, ICaptureCatalogPlacement, IHostDialogConsumer, IPluginLoggerConsumer
 {
     private const string ProviderIdentifier = "motion-detector";
 
@@ -45,6 +46,7 @@ public sealed class MotionDetectorPlugin : IPluginCapability, IActivatablePlugin
     private IPluginStorageApi? storage;
     private ISourceFactoryHostApi? captureHost;
     private IHostDialogApi? dialogApi;
+    private IPluginLogger? logger;
     private int diskFullDialogOpen;
     private bool activated;
     private bool suspended;
@@ -61,6 +63,8 @@ public sealed class MotionDetectorPlugin : IPluginCapability, IActivatablePlugin
     public string DisplayName => LocalizationService.Current.Get(MotionDetectorKeys.ProviderName);
 
     public void InitializeDialogApi(IHostDialogApi dialogApi) => this.dialogApi = dialogApi;
+
+    public void InitializeLogger(IPluginLogger logger) => this.logger = logger;
 
     private async Task ShowDiskFullAsync(string destination)
     {
@@ -128,6 +132,7 @@ public sealed class MotionDetectorPlugin : IPluginCapability, IActivatablePlugin
         }
 
         await SyncRuntimeAsync().ConfigureAwait(false);
+        logger?.Log(PluginLogLevel.Information, "Motion detection activated.");
     }
 
     /// <inheritdoc />
@@ -139,6 +144,7 @@ public sealed class MotionDetectorPlugin : IPluginCapability, IActivatablePlugin
         }
 
         await StopAllAsync().ConfigureAwait(false);
+        logger?.Log(PluginLogLevel.Information, "Motion detection stopped.");
     }
 
     /// <inheritdoc />
@@ -499,7 +505,7 @@ public sealed class MotionDetectorPlugin : IPluginCapability, IActivatablePlugin
                     var coordinates = RequireStore().GetSourceCoordinates(source.SourceId);
                     var runner = new CaptureSourceRunner(source, GetDetectorSettings, RequireHost(), Report,
                         parent, coordinates, GetOutputSettings(),
-                        destination => _ = ShowDiskFullAsync(destination), catalogToken);
+                        destination => _ = ShowDiskFullAsync(destination), catalogToken, logger);
                     runners[source.SourceId] = runner;
                     starts.Add((runner, source, parent, coordinates));
                 }
@@ -664,6 +670,11 @@ public sealed class MotionDetectorPlugin : IPluginCapability, IActivatablePlugin
         }
         catch (Exception exception)
         {
+            if (logger?.IsEnabled(PluginLogLevel.Warning) == true)
+            {
+                logger.Log(PluginLogLevel.Warning, $"Motion detector state could not load ({exception.GetType().Name}).");
+            }
+
             Report(exception.Message);
             return false;
         }
