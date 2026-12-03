@@ -12,6 +12,8 @@ using SkyCD.SDK.Capabilities.Menu;
 using SkyCD.UI.Capture;
 using SkyCD.UI.Localization;
 
+using SkyCD.SDK.Capabilities.Logging;
+
 namespace SkyCD.Plugin.Feature.MotionDetector.Capture;
 
 /// <summary>
@@ -36,17 +38,19 @@ internal sealed class DestinationWatcher : IDisposable
     private readonly HashSet<string> known = new(StringComparer.OrdinalIgnoreCase);
     private readonly CancellationTokenSource cancellation;
     private readonly Task pump;
+    private readonly IPluginLogger? logger;
     private bool disposed;
 
     public DestinationWatcher(SourceConfiguration source, ISourceFactoryHostApi host, Action<string> report,
         string? catalogParentId = null, (double Latitude, double Longitude)? coordinates = null,
-        string? captureDirectory = null, CancellationToken catalogToken = default)
+        string? captureDirectory = null, CancellationToken catalogToken = default, IPluginLogger? logger = null)
     {
         this.source = source;
         this.host = host;
         this.report = report;
         this.catalogParentId = catalogParentId;
         this.captureDirectory = captureDirectory;
+        this.logger = logger;
         this.coordinates = new Lazy<Task<(double Latitude, double Longitude)?>>(() =>
             coordinates is not null
                 ? Task.FromResult(coordinates)
@@ -158,6 +162,7 @@ internal sealed class DestinationWatcher : IDisposable
                             }
                             catch (Exception) when (!cancellation.IsCancellationRequested)
                             {
+                                logger?.Log(PluginLogLevel.Warning, "Could not remove an expired motion capture from the catalog.");
                                 report(LocalizationService.Current.Format(MotionDetectorKeys.ImportFailed,
                                     source.DestinationFolder));
                             }
@@ -187,6 +192,10 @@ internal sealed class DestinationWatcher : IDisposable
                 {
                     cancellation.Token.ThrowIfCancellationRequested();
                     await host.ImportSourceFilesAsync(batch, cancellation.Token).ConfigureAwait(false);
+                    if (logger?.IsEnabled(PluginLogLevel.Debug) == true)
+                    {
+                        logger.Log(PluginLogLevel.Debug, $"Imported {batch.Count} motion capture files into the catalog.");
+                    }
                 }
                 catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
                 {
@@ -194,6 +203,7 @@ internal sealed class DestinationWatcher : IDisposable
                 }
                 catch (Exception)
                 {
+                    logger?.Log(PluginLogLevel.Warning, "Could not import motion captures into the catalog.");
                     report(LocalizationService.Current.Format(MotionDetectorKeys.ImportFailed,
                         source.DestinationFolder));
                 }

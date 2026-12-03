@@ -89,7 +89,7 @@ internal sealed class CaptureSourceRunner : IDisposable
             Directory.CreateDirectory(captureDirectory);
             CaptureRetention.EnsureRegularDirectory(captureDirectory);
             watcher = new DestinationWatcher(source, host, Report, catalogParentId, coordinates, captureDirectory,
-                catalogToken);
+                catalogToken, logger);
         }
         catch (Exception exception) when (exception is System.IO.IOException or UnauthorizedAccessException
                                               or ArgumentException or NotSupportedException)
