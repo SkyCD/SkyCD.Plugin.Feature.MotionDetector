@@ -5,4 +5,5 @@
     </Folder>
     <Project Path="src/SkyCD.Plugin.Feature.MotionDetector/SkyCD.Plugin.Feature.MotionDetector.csproj" />
     <Project Path="tests/SkyCD.Plugin.Feature.MotionDetector.Tests/SkyCD.Plugin.Feature.MotionDetector.Tests.csproj" />
+    <Project Path="tests/SkyCD.MotionDetector.ReleaseTools.Tests/SkyCD.MotionDetector.ReleaseTools.Tests.csproj" />
 </Solution>

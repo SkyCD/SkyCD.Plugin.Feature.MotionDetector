@@ -20,34 +20,6 @@ fetch() {
     --user "$GITHUB_ACTOR:$GH_TOKEN" --output "$2" "$1"
 }
 fetch "https://nuget.pkg.github.com/$owner/index.json" "$workspace/index.json"
-content_url=$(python3 - "$workspace/index.json" "$package_id" "$version" <<'PY'
-import json, sys
-from urllib.parse import urlsplit
-with open(sys.argv[1]) as source:
-    index = json.load(source)
-resources = [resource['@id'] for resource in index.get('resources', [])
-             if resource.get('@type') == 'PackageBaseAddress/3.0.0']
-if len(resources) != 1:
-    raise SystemExit('Registry must expose exactly one NuGet package-content resource.')
-root = resources[0]
-uri = urlsplit(root)
-if (uri.scheme != 'https' or uri.hostname != 'nuget.pkg.github.com'
-        or uri.username or uri.password or uri.port not in (None, 443)
-        or uri.query or uri.fragment):
-    raise SystemExit('Registry package-content resource is not a trusted HTTPS endpoint.')
-package_id, version = sys.argv[2].lower(), sys.argv[3].lower()
-print(f'{root.rstrip("/")}/{package_id}/{version}/{package_id}.{version}.nupkg')
-PY
-)
+content_url=$(dotnet run --project tools/SkyCD.MotionDetector.CheckPackage -c Release --no-build -- --registry-url "$workspace/index.json" "$package_id" "$version")
 fetch "$content_url" "$workspace/registry.nupkg"
-python3 - "$package" "$workspace/registry.nupkg" <<'PY'
-import hashlib, sys
-
-def digest(path):
-    with open(path, 'rb') as source:
-        return hashlib.file_digest(source, 'sha256').digest()
-
-if digest(sys.argv[1]) != digest(sys.argv[2]):
-    raise SystemExit('Registry package bytes differ from the immutable release asset; refusing success.')
-print('Registry package SHA-256 matches the immutable release asset.')
-PY
+dotnet run --project tools/SkyCD.MotionDetector.CheckPackage -c Release --no-build -- --hash "$package" "$workspace/registry.nupkg"

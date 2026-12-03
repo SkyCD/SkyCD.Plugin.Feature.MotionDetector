@@ -4,6 +4,9 @@ using System.IO.Compression;
 using System.Linq;
 using System.Text.RegularExpressions;
 
+if (ReleaseMetadata.TryRun(args))
+    return 0;
+
 if (args.Length == 3 && args[0] == "--merge")
 {
     PackageMerger.Merge(args[1], args[2]);

@@ -15,6 +15,8 @@ dotnet restore --locked-mode
 dotnet test -c Release --no-restore
 ```
 
+Run release-tooling regressions independently on Linux with `dotnet run --project tests/SkyCD.MotionDetector.ReleaseTools.Tests -c Release`. These tests use mock service commands and never publish packages.
+
 The SDK package is restored from the SkyCD GitHub Packages feed. Supply credentials with package read access if the feed requires authentication. The host supplies `SkyCD.SDK` and `SkyCD.UI` at runtime.
 
 See [LICENSE](LICENSE) for the plugin's MIT license and [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt) for the extracted code's original notice and bundled dependencies. The [library license index](Licenses/README.md) identifies which dependency each license text covers.
