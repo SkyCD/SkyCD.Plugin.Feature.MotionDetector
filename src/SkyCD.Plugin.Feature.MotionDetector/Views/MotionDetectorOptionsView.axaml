@@ -24,47 +24,51 @@
                    TextWrapping="Wrap"
                    Margin="{DynamicResource SkyGapBottomMd}" />
 
-        <Grid DockPanel.Dock="Top" ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto"
+        <Grid DockPanel.Dock="Top" ColumnDefinitions="*,*" RowDefinitions="Auto,Auto"
               ColumnSpacing="{DynamicResource SkySpaceLg}" RowSpacing="{DynamicResource SkySpaceSm}"
               Margin="{DynamicResource SkyGapBottomMd}" IsEnabled="{Binding IsCatalogOpen}">
-            <TextBlock Text="{i18n:Translate {x:Static models:MotionDetectorKeys.OutputType}}" />
-            <ComboBox Grid.Row="1" ItemsSource="{Binding OutputModes}" SelectedItem="{Binding SelectedOutputMode}"
-                      HorizontalAlignment="Stretch" VerticalContentAlignment="Center">
-                <ComboBox.ItemTemplate>
-                    <DataTemplate x:DataType="vm:CaptureOutputMode">
-                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{DynamicResource SkySpaceSm}"
-                              VerticalAlignment="Center">
-                            <iconPacks:PackIconControl Kind="{Binding Icon}"
-                                                       Width="{DynamicResource SkyIconSize}"
-                                                       Height="{DynamicResource SkyIconSize}"
-                                                       Classes.video-output="{Binding IsVideo}"
-                                                       VerticalAlignment="Center" />
-                            <TextBlock Grid.Column="1" Text="{Binding Label}" VerticalAlignment="Center" />
-                        </Grid>
-                    </DataTemplate>
-                </ComboBox.ItemTemplate>
-            </ComboBox>
-            <TextBlock Grid.Column="1" Text="{i18n:Translate {x:Static models:MotionDetectorKeys.OutputFormat}}" />
-            <ComboBox Grid.Row="1" Grid.Column="1" ItemsSource="{Binding OutputFormats}"
-                      SelectedItem="{Binding SelectedFormat}" HorizontalAlignment="Stretch"
-                      VerticalContentAlignment="Center">
-                <ComboBox.ItemTemplate>
-                    <DataTemplate x:DataType="vm:CaptureFormatChoice">
-                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{DynamicResource SkySpaceSm}"
-                              VerticalAlignment="Center">
-                            <iconPacks:PackIconControl Kind="{Binding Icon}"
-                                                       Width="{DynamicResource SkyIconSize}"
-                                                       Height="{DynamicResource SkyIconSize}"
-                                                       Classes.video-output="{Binding IsVideo}"
-                                                       VerticalAlignment="Center" />
-                            <TextBlock Grid.Column="1" Text="{Binding Format}" VerticalAlignment="Center" />
-                        </Grid>
-                    </DataTemplate>
-                </ComboBox.ItemTemplate>
-            </ComboBox>
-            <CheckBox Grid.Row="2" Content="{i18n:Translate {x:Static models:MotionDetectorKeys.OutputRegions}}"
+            <StackPanel Spacing="{DynamicResource SkySpaceXxs}">
+                <TextBlock Text="{i18n:Translate {x:Static models:MotionDetectorKeys.OutputType}}" />
+                <ComboBox ItemsSource="{Binding OutputModes}" SelectedItem="{Binding SelectedOutputMode}"
+                          HorizontalAlignment="Stretch" VerticalContentAlignment="Center">
+                    <ComboBox.ItemTemplate>
+                        <DataTemplate x:DataType="vm:CaptureOutputMode">
+                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{DynamicResource SkySpaceSm}"
+                                  VerticalAlignment="Center">
+                                <iconPacks:PackIconControl Kind="{Binding Icon}"
+                                                           Width="{DynamicResource SkyIconSize}"
+                                                           Height="{DynamicResource SkyIconSize}"
+                                                           Classes.video-output="{Binding IsVideo}"
+                                                           VerticalAlignment="Center" />
+                                <TextBlock Grid.Column="1" Text="{Binding Label}" VerticalAlignment="Center" />
+                            </Grid>
+                        </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                </ComboBox>
+            </StackPanel>
+            <StackPanel Grid.Column="1" Spacing="{DynamicResource SkySpaceXxs}">
+                <TextBlock Text="{i18n:Translate {x:Static models:MotionDetectorKeys.OutputFormat}}" />
+                <ComboBox ItemsSource="{Binding OutputFormats}"
+                          SelectedItem="{Binding SelectedFormat}" HorizontalAlignment="Stretch"
+                          VerticalContentAlignment="Center">
+                    <ComboBox.ItemTemplate>
+                        <DataTemplate x:DataType="vm:CaptureFormatChoice">
+                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{DynamicResource SkySpaceSm}"
+                                  VerticalAlignment="Center">
+                                <iconPacks:PackIconControl Kind="{Binding Icon}"
+                                                           Width="{DynamicResource SkyIconSize}"
+                                                           Height="{DynamicResource SkyIconSize}"
+                                                           Classes.video-output="{Binding IsVideo}"
+                                                           VerticalAlignment="Center" />
+                                <TextBlock Grid.Column="1" Text="{Binding Format}" VerticalAlignment="Center" />
+                            </Grid>
+                        </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                </ComboBox>
+            </StackPanel>
+            <CheckBox Grid.Row="1" Content="{i18n:Translate {x:Static models:MotionDetectorKeys.OutputRegions}}"
                       IsChecked="{Binding IncludeRegions}" />
-            <StackPanel Grid.Row="2" Grid.Column="1" Spacing="{DynamicResource SkySpaceSm}">
+            <StackPanel Grid.Row="1" Grid.Column="1" Spacing="{DynamicResource SkySpaceXxs}">
                 <TextBlock Text="{i18n:Translate {x:Static models:MotionDetectorKeys.RetentionGigabytes}}" />
                 <NumericUpDown Value="{Binding RetentionGigabytes}" Minimum="0.01" Maximum="100000" Increment="1" />
             </StackPanel>
