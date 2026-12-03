@@ -5,13 +5,31 @@ on:
   push:
     branches: [main]
     tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Existing release tag to mirror (for example v3.0.2)'
+        required: true
+        default: v3.0.2
+        type: string
 
 permissions:
   contents: read
   packages: read
 
 jobs:
+  mirror-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - name: Test release mirroring without publishing
+        run: dotnet run --project tests/SkyCD.MotionDetector.ReleaseTools.Tests -c Release
+
   package:
+    if: github.event_name != 'workflow_dispatch'
     strategy:
       fail-fast: false
       matrix:
@@ -142,7 +160,7 @@ jobs:
 
   release:
     if: github.ref_type == 'tag'
-    needs: validate-universal
+    needs: [validate-universal, mirror-tests]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -154,4 +172,34 @@ jobs:
       - name: Publish immutable release assets
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh release create "$GITHUB_REF_NAME" packages/*.nupkg --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes
+        shell: bash
+        run: |
+          set -euo pipefail
+          # A rerun must never replace assets already published for this tag.
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release already exists; retaining its immutable assets."
+          else
+            gh release create "$GITHUB_REF_NAME" packages/*.nupkg --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes
+          fi
+
+  mirror:
+    if: always() && needs.mirror-tests.result == 'success' && (needs.release.result == 'success' || github.event_name == 'workflow_dispatch')
+    needs: [release, mirror-tests]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - name: Mirror verified published universal asset
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+        run: bash tools/scripts/mirror-package.sh "$RELEASE_TAG"
