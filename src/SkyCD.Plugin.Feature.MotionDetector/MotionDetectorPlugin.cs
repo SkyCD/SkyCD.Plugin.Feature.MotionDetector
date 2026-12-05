@@ -449,6 +449,12 @@ public sealed class MotionDetectorPlugin : IPluginCapability, IActivatablePlugin
     /// <inheritdoc />
     public IReadOnlyDictionary<string, string> GetTranslations() => MotionDetectorTranslations.All;
 
+    /// <summary>Cultures with an embedded catalog. Implements the SDK#38 contract once released.</summary>
+    public IReadOnlySet<string> GetSupportedCultures() => MotionDetectorTranslations.GetSupportedCultures();
+
+    /// <summary>One embedded YAML catalog, or null so the host falls back to English.</summary>
+    public string? GetCatalog(string cultureName) => MotionDetectorTranslations.GetCatalog(cultureName);
+
     private PluginStateStore RequireStore() =>
         storage is not null
             ? new PluginStateStore(storage)
