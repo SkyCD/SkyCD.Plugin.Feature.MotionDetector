@@ -13,7 +13,7 @@ var dotnet = Environment.GetEnvironmentVariable("DOTNET_HOST_PATH")
 var tool = Path.Combine(root, "tools/SkyCD.MotionDetector.CheckPackage/bin/Release/net10.0/SkyCD.MotionDetector.CheckPackage.dll");
 await Execute(dotnet, ["build", "tools/SkyCD.MotionDetector.CheckPackage", "-c", "Release", "--verbosity", "quiet"], root);
 var count = 0;
-foreach (var scenario in new[] { "success", "retry", "invalid-tag", "leading-zero-tag", "major-tag", "preview-tag", "ancestor", "draft", "prerelease", "identity", "payload", "registry-mismatch", "registry-unreadable", "untrusted-resource" })
+foreach (var scenario in new[] { "success", "retry", "invalid-tag", "leading-zero-tag", "major-tag", "preview-tag", "ancestor", "draft", "prerelease", "identity", "payload", "host-digest-mismatch", "registry-mismatch", "registry-unreadable", "untrusted-resource" })
 {
     var workspace = Path.Combine(Path.GetTempPath(), "motion-release-tools-" + Guid.NewGuid().ToString("N"));
     Directory.CreateDirectory(workspace);
@@ -88,7 +88,9 @@ foreach (var scenario in new[] { "success", "retry", "invalid-tag", "leading-zer
             ["TEST_REGISTRY"] = registry,
             ["TEST_INDEX"] = index,
             ["TEST_RELEASE"] = release,
-            ["TEST_PUSH_LOG"] = log
+            ["TEST_PUSH_LOG"] = log,
+            ["VALIDATED_PACKAGE_SHA256"] = scenario == "host-digest-mismatch" ? new string('0', 64) :
+                Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(package)))
         };
         var successful = scenario is "success" or "retry";
         for (var attempt = 0; attempt < (scenario == "retry" ? 2 : 1); attempt++)

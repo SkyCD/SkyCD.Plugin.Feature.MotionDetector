@@ -9,6 +9,7 @@ if [[ ! "$tag" =~ ^v3\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
 fi
 : "${GITHUB_REPOSITORY:?GITHUB_REPOSITORY is required}"
 : "${GH_TOKEN:?GH_TOKEN is required}"
+: "${VALIDATED_PACKAGE_SHA256:?The host validation digest is required}"
 version=${tag#v}
 package_id=SkyCD.Plugin.Feature.MotionDetector
 asset="$package_id.$version.nupkg"
@@ -22,6 +23,12 @@ git merge-base --is-ancestor "$tag^{commit}" origin/main
 gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json tagName,isDraft,isPrerelease > "$workspace/release.json"
 dotnet run --project tools/SkyCD.MotionDetector.CheckPackage -c Release -- --release "$workspace/release.json" "$tag"
 gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern "$asset" --dir "$workspace"
+
+actual_sha256=$(sha256sum "$workspace/$asset")
+if [[ "${actual_sha256%% *}" != "$VALIDATED_PACKAGE_SHA256" ]]; then
+  echo 'The published asset differs from the package tested on the host.' >&2
+  exit 1
+fi
 
 # Validate identity as well as payload layout before exposing the package to NuGet clients.
 dotnet run --project tools/SkyCD.MotionDetector.CheckPackage -c Release --no-build -- --identity "$workspace/$asset" "$package_id" "$version"

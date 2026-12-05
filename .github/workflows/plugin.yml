@@ -158,9 +158,18 @@ jobs:
           dotnet test -c Release --no-build --no-restore -p:OpenCvNativeRuntime=${{ matrix.rid }}
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
 
+  host-package:
+    needs: aggregate
+    if: ${{ !cancelled() && (needs.aggregate.result == 'success' || github.event_name == 'workflow_dispatch') }}
+    uses: SkyCD/SkyCD/.github/workflows/plugin-package-host.yml@12f37c6d59ee3783678f06bfd0811c9e594764ef
+    with:
+      artifact: ${{ github.event_name != 'workflow_dispatch' && 'motion-detector-universal' || '' }}
+      release-tag: ${{ inputs.tag || '' }}
+      package-id: SkyCD.Plugin.Feature.MotionDetector
+
   release:
     if: github.ref_type == 'tag'
-    needs: [validate-universal, mirror-tests]
+    needs: [validate-universal, mirror-tests, host-package]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -183,8 +192,8 @@ jobs:
           fi
 
   mirror:
-    if: always() && needs.mirror-tests.result == 'success' && (needs.release.result == 'success' || github.event_name == 'workflow_dispatch')
-    needs: [release, mirror-tests]
+    if: always() && needs.mirror-tests.result == 'success' && needs.host-package.result == 'success' && (needs.release.result == 'success' || github.event_name == 'workflow_dispatch')
+    needs: [release, mirror-tests, host-package]
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -202,4 +211,5 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+          VALIDATED_PACKAGE_SHA256: ${{ needs.host-package.outputs.digest }}
         run: bash tools/scripts/mirror-package.sh "$RELEASE_TAG"
