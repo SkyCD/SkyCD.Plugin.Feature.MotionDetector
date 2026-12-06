@@ -10,6 +10,7 @@ using MetadataExtractor.Formats.Exif;
 using OpenCvSharp;
 using YamlDotNet.Serialization;
 using SkyCD.Plugin.Feature.MotionDetector.Capture;
+using SkyCD.Plugin.Feature.MotionDetector;
 using SkyCD.Plugin.Feature.MotionDetector.Configuration;
 using SkyCD.Plugin.Feature.MotionDetector.Detectors;
 using SkyCD.Plugin.Feature.MotionDetector.Models;
@@ -93,14 +94,14 @@ public sealed class MotionDetectorTests
     [Fact]
     public void Translations_NameEveryDetectorInBothLanguages()
     {
-        Assert.Equal(["en", "lt"], MotionDetectorTranslations.All.Keys.OrderBy(key => key, StringComparer.Ordinal));
+        Assert.Equal(["en", "lt"], new MotionDetectorPlugin().GetTranslations().Keys.OrderBy(key => key, StringComparer.Ordinal));
         var parser = new DeserializerBuilder().WithDuplicateKeyChecking().Build();
-        var catalogs = MotionDetectorTranslations.All.ToDictionary(entry => entry.Key,
+        var catalogs = new MotionDetectorPlugin().GetTranslations().ToDictionary(entry => entry.Key,
             entry => parser.Deserialize<Dictionary<string, string>>(entry.Value));
         Assert.Equal(catalogs["en"].Keys.Order(StringComparer.Ordinal), catalogs["lt"].Keys.Order(StringComparer.Ordinal));
         Assert.All(catalogs["lt"].Values, value => Assert.False(string.IsNullOrWhiteSpace(value)));
 
-        foreach (var (culture, yaml) in MotionDetectorTranslations.All)
+        foreach (var (culture, yaml) in new MotionDetectorPlugin().GetTranslations())
         {
             foreach (var spec in DetectorCatalog.Specs)
             {
