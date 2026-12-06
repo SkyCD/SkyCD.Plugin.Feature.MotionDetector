@@ -61,7 +61,7 @@ public sealed class MotionDetectorPlugin : IPluginCapability, IActivatablePlugin
     public string ProviderId => ProviderIdentifier;
 
     /// <inheritdoc />
-    public string DisplayName => LocalizationService.Current.Get(MotionDetectorKeys.ProviderName);
+    public string DisplayName => MotionDetectorKeys.Text.Get(MotionDetectorKeys.ProviderName);
 
     public void InitializeDialogApi(IHostDialogApi dialogApi) => this.dialogApi = dialogApi;
 
@@ -76,7 +76,7 @@ public sealed class MotionDetectorPlugin : IPluginCapability, IActivatablePlugin
 
         try
         {
-            var localizer = LocalizationService.Current;
+            var localizer = MotionDetectorKeys.Text;
             await dialog.AskAsync(new QuestionRequest(localizer.Get(MotionDetectorKeys.DiskFullTitle),
                 localizer.Format(MotionDetectorKeys.DiskFull, destination), QuestionButtons.Ok)).ConfigureAwait(false);
         }
@@ -220,7 +220,7 @@ public sealed class MotionDetectorPlugin : IPluginCapability, IActivatablePlugin
                                               or ArgumentException or NotSupportedException)
         {
             return SourceProbeResult.Unavailable(
-                LocalizationService.Current.Format(MotionDetectorKeys.DestinationMissing,
+                MotionDetectorKeys.Text.Format(MotionDetectorKeys.DestinationMissing,
                     configuration.DestinationFolder));
         }
 
@@ -324,7 +324,7 @@ public sealed class MotionDetectorPlugin : IPluginCapability, IActivatablePlugin
 
         await SyncRuntimeAsync().ConfigureAwait(false);
         SourcesChanged?.Invoke(this, EventArgs.Empty);
-        Report(LocalizationService.Current.Format(MotionDetectorKeys.SourceAdded, label));
+        Report(MotionDetectorKeys.Text.Format(MotionDetectorKeys.SourceAdded, label));
         return configuration;
     }
 
@@ -357,7 +357,7 @@ public sealed class MotionDetectorPlugin : IPluginCapability, IActivatablePlugin
         SourcesChanged?.Invoke(this, EventArgs.Empty);
         if (removed is not null)
         {
-            Report(LocalizationService.Current.Format(MotionDetectorKeys.SourceRemoved, removed.Label));
+            Report(MotionDetectorKeys.Text.Format(MotionDetectorKeys.SourceRemoved, removed.Label));
         }
     }
 
@@ -706,5 +706,5 @@ public sealed class MotionDetectorPlugin : IPluginCapability, IActivatablePlugin
             TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
     }
 
-    private static string Get(string key) => LocalizationService.Current.Get(key);
+    private static string Get(string key) => MotionDetectorKeys.Text.Get(key);
 }

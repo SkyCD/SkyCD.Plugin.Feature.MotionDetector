@@ -101,7 +101,7 @@ public sealed partial class MotionDetectorOptionsViewModel : ObservableObject
         }
 
         RebuildParameters();
-        var localizer = LocalizationService.Current;
+        var localizer = MotionDetectorKeys.Text;
         OutputModes = [new(false, localizer.Get(MotionDetectorKeys.OutputImage)),
             new(true, localizer.Get(MotionDetectorKeys.OutputVideo))];
         var output = plugin.GetOutputSettings();
@@ -205,7 +205,7 @@ public sealed partial class MotionDetectorOptionsViewModel : ObservableObject
             return new PluginConfigurationResult
             {
                 Success = false,
-                Error = LocalizationService.Current.Get(MotionDetectorKeys.CatalogUnavailable)
+                Error = MotionDetectorKeys.Text.Get(MotionDetectorKeys.CatalogUnavailable)
             };
         }
         catch (MotionDetectorSourceException exception)

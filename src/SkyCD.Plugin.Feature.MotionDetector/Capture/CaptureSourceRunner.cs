@@ -100,7 +100,7 @@ internal sealed class CaptureSourceRunner : IDisposable
             }
             logger?.Log(PluginLogLevel.Warning, "The capture output directory could not be opened.");
             Interlocked.Exchange(ref started, 0);
-            Report(LocalizationService.Current.Format(MotionDetectorKeys.DestinationMissing,
+            Report(MotionDetectorKeys.Text.Format(MotionDetectorKeys.DestinationMissing,
                 source.DestinationFolder));
             return;
         }
@@ -127,7 +127,7 @@ internal sealed class CaptureSourceRunner : IDisposable
         if (!NativeOpenCv.EnsureLoaded())
         {
             logger?.Log(PluginLogLevel.Warning, "Motion capture cannot start because the native decoder is unavailable.");
-            Report(LocalizationService.Current.Get(MotionDetectorKeys.NativeUnavailable));
+            Report(MotionDetectorKeys.Text.Get(MotionDetectorKeys.NativeUnavailable));
             return;
         }
 
@@ -156,7 +156,7 @@ internal sealed class CaptureSourceRunner : IDisposable
 
             if (!CaptureConnection.TryOpen(source, out var opened, out var error, cancellation.Token) || opened is null)
             {
-                Report(error ?? LocalizationService.Current.Get(MotionDetectorKeys.SourceOpenFailed));
+                Report(error ?? MotionDetectorKeys.Text.Get(MotionDetectorKeys.SourceOpenFailed));
                 await DelayAsync(retryDelay).ConfigureAwait(false);
                 continue;
             }
@@ -203,7 +203,7 @@ internal sealed class CaptureSourceRunner : IDisposable
 
                 if (!opened.Read(frame, cancellation.Token) || frame.Empty())
                 {
-                    Report(LocalizationService.Current.Get(MotionDetectorKeys.SourceStreamEnded));
+                    Report(MotionDetectorKeys.Text.Get(MotionDetectorKeys.SourceStreamEnded));
                     return;
                 }
                 if (cancellation.IsCancellationRequested)
@@ -355,8 +355,8 @@ internal sealed class CaptureSourceRunner : IDisposable
         }
 
         Report(exception is Mp4EncoderUnavailableException
-            ? LocalizationService.Current.Get(MotionDetectorKeys.Mp4EncoderUnavailable)
-            : LocalizationService.Current.Format(MotionDetectorKeys.FrameWriteFailed, source.DestinationFolder));
+            ? MotionDetectorKeys.Text.Get(MotionDetectorKeys.Mp4EncoderUnavailable)
+            : MotionDetectorKeys.Text.Format(MotionDetectorKeys.FrameWriteFailed, source.DestinationFolder));
     }
 
     private void ReportDiskFull()
@@ -368,7 +368,7 @@ internal sealed class CaptureSourceRunner : IDisposable
 
         diskFullReported = true;
         logger?.Log(PluginLogLevel.Warning, "Motion capture stopped writing because the destination disk is full.");
-        Report(LocalizationService.Current.Format(MotionDetectorKeys.DiskFull, source.DestinationFolder));
+        Report(MotionDetectorKeys.Text.Format(MotionDetectorKeys.DiskFull, source.DestinationFolder));
         reportDiskFull?.Invoke(source.DestinationFolder);
     }
 

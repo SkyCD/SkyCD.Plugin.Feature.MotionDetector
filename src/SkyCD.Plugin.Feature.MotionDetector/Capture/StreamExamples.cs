@@ -23,7 +23,7 @@ internal static class StreamExamples
 
     private static readonly Lazy<int> ServerPort = new(StartServer);
     public static IReadOnlyList<CaptureUrlOption> Urls =>
-        [new(LocalizationService.Current.Get(MotionDetectorKeys.HlsTestVideo),
+        [new(MotionDetectorKeys.Text.Get(MotionDetectorKeys.HlsTestVideo),
             "https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8")];
 
     public static Uri Resolve(Uri url)

@@ -14,13 +14,13 @@
     </UserControl.Styles>
     <DockPanel Margin="{DynamicResource SkyInsetMd}">
         <TextBlock DockPanel.Dock="Top"
-                   Text="{i18n:Translate {x:Static models:MotionDetectorKeys.CatalogUnavailable}}"
+                   Text="{i18n:Translate {x:Static models:MotionDetectorKeys.CatalogUnavailable}, Namespace={x:Static models:MotionDetectorKeys.Namespace}}"
                    IsVisible="{Binding !IsCatalogOpen}"
                    TextWrapping="Wrap"
                    Margin="{DynamicResource SkyGapBottomMd}" />
 
         <TextBlock DockPanel.Dock="Top"
-                   Text="{i18n:Translate {x:Static models:MotionDetectorKeys.OptionsHint}}"
+                   Text="{i18n:Translate {x:Static models:MotionDetectorKeys.OptionsHint}, Namespace={x:Static models:MotionDetectorKeys.Namespace}}"
                    TextWrapping="Wrap"
                    Margin="{DynamicResource SkyGapBottomMd}" />
 
@@ -28,7 +28,7 @@
               ColumnSpacing="{DynamicResource SkySpaceLg}" RowSpacing="{DynamicResource SkySpaceSm}"
               Margin="{DynamicResource SkyGapBottomMd}" IsEnabled="{Binding IsCatalogOpen}">
             <StackPanel Spacing="{DynamicResource SkySpaceXxs}">
-                <TextBlock Text="{i18n:Translate {x:Static models:MotionDetectorKeys.OutputType}}" />
+                <TextBlock Text="{i18n:Translate {x:Static models:MotionDetectorKeys.OutputType}, Namespace={x:Static models:MotionDetectorKeys.Namespace}}" />
                 <ComboBox ItemsSource="{Binding OutputModes}" SelectedItem="{Binding SelectedOutputMode}"
                           HorizontalAlignment="Stretch" VerticalContentAlignment="Center">
                     <ComboBox.ItemTemplate>
@@ -47,7 +47,7 @@
                 </ComboBox>
             </StackPanel>
             <StackPanel Grid.Column="1" Spacing="{DynamicResource SkySpaceXxs}">
-                <TextBlock Text="{i18n:Translate {x:Static models:MotionDetectorKeys.OutputFormat}}" />
+                <TextBlock Text="{i18n:Translate {x:Static models:MotionDetectorKeys.OutputFormat}, Namespace={x:Static models:MotionDetectorKeys.Namespace}}" />
                 <ComboBox ItemsSource="{Binding OutputFormats}"
                           SelectedItem="{Binding SelectedFormat}" HorizontalAlignment="Stretch"
                           VerticalContentAlignment="Center">
@@ -66,22 +66,22 @@
                     </ComboBox.ItemTemplate>
                 </ComboBox>
             </StackPanel>
-            <CheckBox Grid.Row="1" Content="{i18n:Translate {x:Static models:MotionDetectorKeys.OutputRegions}}"
+            <CheckBox Grid.Row="1" Content="{i18n:Translate {x:Static models:MotionDetectorKeys.OutputRegions}, Namespace={x:Static models:MotionDetectorKeys.Namespace}}"
                       IsChecked="{Binding IncludeRegions}" />
             <StackPanel Grid.Row="1" Grid.Column="1" Spacing="{DynamicResource SkySpaceXxs}">
-                <TextBlock Text="{i18n:Translate {x:Static models:MotionDetectorKeys.RetentionGigabytes}}" />
+                <TextBlock Text="{i18n:Translate {x:Static models:MotionDetectorKeys.RetentionGigabytes}, Namespace={x:Static models:MotionDetectorKeys.Namespace}}" />
                 <NumericUpDown Value="{Binding RetentionGigabytes}" Minimum="0.01" Maximum="100000" Increment="1" />
             </StackPanel>
         </Grid>
 
         <Grid ColumnDefinitions="*,*" ColumnSpacing="{DynamicResource SkySpaceLg}">
             <Grid RowDefinitions="Auto,*" RowSpacing="{DynamicResource SkySpaceSm}">
-                <TextBlock Text="{i18n:Translate {x:Static models:MotionDetectorKeys.DetectorLabel}}" />
+                <TextBlock Text="{i18n:Translate {x:Static models:MotionDetectorKeys.DetectorLabel}, Namespace={x:Static models:MotionDetectorKeys.Namespace}}" />
                 <ListBox Grid.Row="1" ItemsSource="{Binding Detectors}"
                          SelectedItem="{Binding SelectedDetector, Mode=TwoWay}"
                          ScrollViewer.VerticalScrollBarVisibility="Auto"
                          ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                         AutomationProperties.Name="{i18n:Translate {x:Static models:MotionDetectorKeys.DetectorLabel}}">
+                         AutomationProperties.Name="{i18n:Translate {x:Static models:MotionDetectorKeys.DetectorLabel}, Namespace={x:Static models:MotionDetectorKeys.Namespace}}">
                     <ListBox.Styles>
                         <Style Selector="ListBoxItem">
                             <Setter Property="Padding" Value="{DynamicResource SkyInsetSm}" />
@@ -108,7 +108,7 @@
             <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                 <StackPanel Spacing="{DynamicResource SkySpaceSm}" IsEnabled="{Binding IsCatalogOpen}"
                             IsVisible="{Binding HasParameters}">
-                    <TextBlock Text="{i18n:Translate {x:Static models:MotionDetectorKeys.ParametersLabel}}" />
+                    <TextBlock Text="{i18n:Translate {x:Static models:MotionDetectorKeys.ParametersLabel}, Namespace={x:Static models:MotionDetectorKeys.Namespace}}" />
                     <ItemsControl ItemsSource="{Binding Parameters}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="vm:DetectorParameterRow">

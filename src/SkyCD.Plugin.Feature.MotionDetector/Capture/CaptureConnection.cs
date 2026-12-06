@@ -43,7 +43,7 @@ internal sealed class CaptureConnection : IDisposable
 
         if (!NativeOpenCv.EnsureLoaded())
         {
-            error = LocalizationService.Current.Get(MotionDetectorKeys.NativeUnavailable);
+            error = MotionDetectorKeys.Text.Get(MotionDetectorKeys.NativeUnavailable);
             return false;
         }
 
@@ -60,7 +60,7 @@ internal sealed class CaptureConnection : IDisposable
                     return true;
                 }
 
-                error = LocalizationService.Current.Get(MotionDetectorKeys.SourceOpenFailed);
+                error = MotionDetectorKeys.Text.Get(MotionDetectorKeys.SourceOpenFailed);
                 return false;
             }
 
@@ -69,7 +69,7 @@ internal sealed class CaptureConnection : IDisposable
             {
                 if (!TryParseDeviceLocation(source.Location, out var index, out var backend))
                 {
-                    error = LocalizationService.Current.Get(MotionDetectorKeys.SourceOpenFailed);
+                    error = MotionDetectorKeys.Text.Get(MotionDetectorKeys.SourceOpenFailed);
                     return false;
                 }
 
@@ -79,7 +79,7 @@ internal sealed class CaptureConnection : IDisposable
             {
                 if (!Uri.TryCreate(source.Location, UriKind.Absolute, out var url))
                 {
-                    error = LocalizationService.Current.Get(MotionDetectorKeys.SourceUrlInvalid);
+                    error = MotionDetectorKeys.Text.Get(MotionDetectorKeys.SourceUrlInvalid);
                     return false;
                 }
 
@@ -121,7 +121,7 @@ internal sealed class CaptureConnection : IDisposable
             {
                 if (!File.Exists(source.Location))
                 {
-                    error = LocalizationService.Current.Get(MotionDetectorKeys.SourceFileMissing);
+                    error = MotionDetectorKeys.Text.Get(MotionDetectorKeys.SourceFileMissing);
                     return false;
                 }
 
@@ -130,7 +130,7 @@ internal sealed class CaptureConnection : IDisposable
 
             if (!capture.IsOpened())
             {
-                error = LocalizationService.Current.Get(MotionDetectorKeys.SourceOpenFailed);
+                error = MotionDetectorKeys.Text.Get(MotionDetectorKeys.SourceOpenFailed);
                 return false;
             }
 
@@ -144,7 +144,7 @@ internal sealed class CaptureConnection : IDisposable
                                               or System.Runtime.InteropServices.ExternalException or NotSupportedException
                                               or OperationCanceledException)
         {
-            error = LocalizationService.Current.Get(MotionDetectorKeys.SourceOpenFailed);
+            error = MotionDetectorKeys.Text.Get(MotionDetectorKeys.SourceOpenFailed);
             return false;
         }
         finally

@@ -24,7 +24,7 @@ internal static class CapturePreviewer
             if (!NativeOpenCv.EnsureLoaded())
             {
                 await publish(SourcePreviewResult.Failed(
-                    LocalizationService.Current.Get(MotionDetectorKeys.NativeUnavailable))).ConfigureAwait(false);
+                    MotionDetectorKeys.Text.Get(MotionDetectorKeys.NativeUnavailable))).ConfigureAwait(false);
                 return;
             }
 
@@ -38,7 +38,7 @@ internal static class CapturePreviewer
                 {
                     cancellationToken.ThrowIfCancellationRequested();
                     await publish(SourcePreviewResult.Failed(error ??
-                        LocalizationService.Current.Get(MotionDetectorKeys.SourceOpenFailed))).ConfigureAwait(false);
+                        MotionDetectorKeys.Text.Get(MotionDetectorKeys.SourceOpenFailed))).ConfigureAwait(false);
                     return;
                 }
 
@@ -76,7 +76,7 @@ internal static class CapturePreviewer
                 if (!receivedFrames || source.KindId == CaptureSourceKinds.Device)
                 {
                     await publish(SourcePreviewResult.Failed(
-                        LocalizationService.Current.Get(MotionDetectorKeys.PreviewFailed))).ConfigureAwait(false);
+                        MotionDetectorKeys.Text.Get(MotionDetectorKeys.PreviewFailed))).ConfigureAwait(false);
                     return;
                 }
 
@@ -101,7 +101,7 @@ internal static class CapturePreviewer
         catch (OperationCanceledException)
         {
             return SourcePreviewResult.Failed(
-                LocalizationService.Current.Get(MotionDetectorKeys.PreviewFailed));
+                MotionDetectorKeys.Text.Get(MotionDetectorKeys.PreviewFailed));
         }
     }
 
@@ -111,7 +111,7 @@ internal static class CapturePreviewer
         if (!CaptureConnection.TryOpen(source, out var connection, out var error, cancellationToken) || connection is null)
         {
             return SourcePreviewResult.Failed(error ??
-                LocalizationService.Current.Get(MotionDetectorKeys.SourceOpenFailed));
+                MotionDetectorKeys.Text.Get(MotionDetectorKeys.SourceOpenFailed));
         }
 
         using (connection)
@@ -149,7 +149,7 @@ internal static class CapturePreviewer
             if (best.Empty())
             {
                 return SourcePreviewResult.Failed(
-                    LocalizationService.Current.Get(MotionDetectorKeys.SourceStreamEnded));
+                    MotionDetectorKeys.Text.Get(MotionDetectorKeys.SourceStreamEnded));
             }
 
             DetectorOverlay.Draw(best, settings.DetectorId, bestOutcome);
