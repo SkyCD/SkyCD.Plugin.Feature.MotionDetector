@@ -95,9 +95,8 @@ public sealed class MotionDetectorTests
     public void Translations_NameEveryDetectorInBothLanguages()
     {
         Assert.Equal(["en", "lt"], new MotionDetectorPlugin().GetTranslations().Keys.OrderBy(key => key, StringComparer.Ordinal));
-        var parser = new DeserializerBuilder().WithDuplicateKeyChecking().Build();
         var catalogs = new MotionDetectorPlugin().GetTranslations().ToDictionary(entry => entry.Key,
-            entry => parser.Deserialize<Dictionary<string, string>>(entry.Value));
+            entry => LocalizationCatalogTests.ParseCatalog(entry.Value));
         Assert.Equal(catalogs["en"].Keys.Order(StringComparer.Ordinal), catalogs["lt"].Keys.Order(StringComparer.Ordinal));
         Assert.All(catalogs["lt"].Values, value => Assert.False(string.IsNullOrWhiteSpace(value)));
 
@@ -105,11 +104,12 @@ public sealed class MotionDetectorTests
         {
             foreach (var spec in DetectorCatalog.Specs)
             {
-                Assert.Contains($"ui.Detector.{spec.Id}.Name:", yaml, StringComparison.Ordinal);
-                Assert.Contains($"ui.Detector.{spec.Id}.Description:", yaml, StringComparison.Ordinal);
+                Assert.Contains($"{spec.Id}:", yaml, StringComparison.Ordinal);
+                Assert.Contains("name:", yaml, StringComparison.Ordinal);
+                Assert.Contains("description:", yaml, StringComparison.Ordinal);
             }
 
-            Assert.Contains("ui.OptionsPage:", yaml, StringComparison.Ordinal);
+            Assert.Contains("page:", yaml, StringComparison.Ordinal);
         }
     }
 
