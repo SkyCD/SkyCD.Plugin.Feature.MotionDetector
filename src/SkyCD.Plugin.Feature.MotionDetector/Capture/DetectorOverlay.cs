@@ -15,7 +15,7 @@ internal static class DetectorOverlay
     public static Mat Draw(Mat frame, string? detectorId, DetectionOutcome outcome)
     {
         var label = detectorId is null
-            ? LocalizationService.Current.Get(MotionDetectorKeys.DetectorNone)
+            ? MotionDetectorKeys.Text.Get(MotionDetectorKeys.DetectorNone)
             : string.Create(System.Globalization.CultureInfo.CurrentCulture,
                 $"{DetectorCatalog.Name(detectorId)}  {outcome.Score * 100:0.#}%");
 

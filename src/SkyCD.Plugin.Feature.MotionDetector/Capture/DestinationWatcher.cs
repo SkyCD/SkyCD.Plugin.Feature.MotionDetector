@@ -90,7 +90,7 @@ internal sealed class DestinationWatcher : IDisposable
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            report(LocalizationService.Current.Format(MotionDetectorKeys.DestinationMissing, source.DestinationFolder));
+            report(MotionDetectorKeys.Text.Format(MotionDetectorKeys.DestinationMissing, source.DestinationFolder));
         }
     }
 
@@ -163,7 +163,7 @@ internal sealed class DestinationWatcher : IDisposable
                             catch (Exception) when (!cancellation.IsCancellationRequested)
                             {
                                 logger?.Log(PluginLogLevel.Warning, "Could not remove an expired motion capture from the catalog.");
-                                report(LocalizationService.Current.Format(MotionDetectorKeys.ImportFailed,
+                                report(MotionDetectorKeys.Text.Format(MotionDetectorKeys.ImportFailed,
                                     source.DestinationFolder));
                             }
                         }
@@ -204,7 +204,7 @@ internal sealed class DestinationWatcher : IDisposable
                 catch (Exception)
                 {
                     logger?.Log(PluginLogLevel.Warning, "Could not import motion captures into the catalog.");
-                    report(LocalizationService.Current.Format(MotionDetectorKeys.ImportFailed,
+                    report(MotionDetectorKeys.Text.Format(MotionDetectorKeys.ImportFailed,
                         source.DestinationFolder));
                 }
             }

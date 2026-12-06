@@ -73,7 +73,7 @@ internal static class DetectorCatalog
 
     public static IReadOnlyList<SourceDetectorDescriptor> Describe()
     {
-        var localizer = LocalizationService.Current;
+        var localizer = MotionDetectorKeys.Text;
         return Specs.Select(spec => new SourceDetectorDescriptor(
             spec.Id,
             localizer.Get(MotionDetectorKeys.DetectorName(spec.Id)),
@@ -137,7 +137,7 @@ internal static class DetectorCatalog
     }
 
     /// <summary>Gets the localized display name of a detector, or the id when it is unknown.</summary>
-    public static string Name(string id) => LocalizationService.Current.Get(MotionDetectorKeys.DetectorName(id));
+    public static string Name(string id) => MotionDetectorKeys.Text.Get(MotionDetectorKeys.DetectorName(id));
 
     private static DetectorSpec? FindSpec(string? detectorId) =>
         detectorId is null ? null : Specs.FirstOrDefault(spec => spec.Id == detectorId);
