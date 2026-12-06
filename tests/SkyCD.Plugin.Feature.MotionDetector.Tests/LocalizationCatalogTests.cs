@@ -86,7 +86,7 @@ public sealed class LocalizationCatalogTests
 
         Assert.Contains(english.Keys, key => key.StartsWith("ui.Detector.", StringComparison.Ordinal));
         Assert.Contains(english.Keys, key => key.StartsWith("ui.Parameter.", StringComparison.Ordinal));
-        Assert.True(english.ContainsKey("ui.SourceKind.File"));
+        Assert.True(english.ContainsKey("window.general.sourceKind.File"));
     }
 
     private static EmbeddedTranslationCatalog RegisteredCatalog()
