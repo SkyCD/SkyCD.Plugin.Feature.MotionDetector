@@ -9,23 +9,12 @@ window:
       mjpeg_url: "MJPEG URL"
       mms_stream: "MMS srautas"
     device_name: "Kamera {0}"
-    detector_label: "Detektorius"
-    detector_none: "Be detektoriaus (įrašoma nuolat)"
-    parameters_label: "Parametrai"
-    saved: "Judesio detektoriaus nuostatos išsaugotos. Veikiantys šaltiniai paleisti iš naujo."
-    restart_hint: "Pakeitus detektorių, visi veikiantys judesio šaltiniai paleidžiami iš naujo."
     source_directory_missing: "Šaltinio aplankas „{0}“ nepasiekiamas."
     source_file_missing: "Pasirinktas vaizdo failas jau neegzistuoja."
     source_stream_ended: "Šaltinis nustojo siųsti kadrus; jis bus atidarytas iš naujo."
     destination_missing: "Paskirties aplanko „{0}“ naudoti nepavyko."
     disk_full_title: "Užpildytas fiksavimo diskas"
     disk_full: "Nepakanka vietos įrašams išsaugoti aplanke „{0}“. Atlaisvinkite vietos, kad įrašymas būtų tęsiamas."
-    output_type: "Išvesties tipas"
-    output_image: "Vaizdas"
-    output_video: "Vaizdo įrašas"
-    output_format: "Failo formatas"
-    output_regions: "Pažymėti aptiktas sritis išvestyje"
-    retention_gigabytes: "Saugyklos limitas vienam šaltiniui (GB)"
     folder_provider: "Šaltinio papildinys"
     folder_label: "Šaltinio žyma"
     folder_source_type: "Šaltinio tipas"
@@ -35,6 +24,18 @@ window:
     hls_test_video: "Bandomasis HLS vaizdo įrašas"
     source_added: "Judesio šaltinis „{0}“ išsaugotas ir paleistas."
     source_removed: "Judesio šaltinis „{0}“ pašalintas."
+  options:
+    detector_label: "Detektorius"
+    detector_none: "Be detektoriaus (įrašoma nuolat)"
+    parameters_label: "Parametrai"
+    saved: "Judesio detektoriaus nuostatos išsaugotos. Veikiantys šaltiniai paleisti iš naujo."
+    restart_hint: "Pakeitus detektorių, visi veikiantys judesio šaltiniai paleidžiami iš naujo."
+    output_type: "Išvesties tipas"
+    output_image: "Vaizdas"
+    output_video: "Vaizdo įrašas"
+    output_format: "Failo formatas"
+    output_regions: "Pažymėti aptiktas sritis išvestyje"
+    retention_gigabytes: "Saugyklos limitas vienam šaltiniui (GB)"
     parameter:
       movement_pixels: "Mažiausias poslinkis (pikseliais)"
       confidence_percent: "Mažiausias aptikimo patikimumas (%)"
@@ -49,7 +50,6 @@ window:
       canny_high: "Canny aukštasis slenkstis"
       change_percent: "Mažiausia briaunų kaita (%)"
       difference_percent: "Mažiausias suvokiamasis skirtumas (%)"
-  options:
     page: "Judesio detektorius"
     hint: "Pasirinktas detektorius taikomas visiems judesio šaltiniams. Pakeitus jį, veikiantys šaltiniai paleidžiami iš naujo."
   motion:
@@ -76,8 +76,9 @@ dialog:
 common:
   save: "Išsaugoti"
 message:
-  general:
+  options:
     catalog_unavailable: "Prieš konfigūruodami judesio aptikimą atverkite katalogą."
+  general:
     native_unavailable: "Nepavyko įkelti kartu pateiktos OpenCV vykdymo aplinkos."
     source_url_invalid: "Įveskite tinkamą absoliutų URL su schema."
     source_open_failed: "Šaltinio atidaryti nepavyko. Patikrinkite įrenginį, failą arba srauto URL."

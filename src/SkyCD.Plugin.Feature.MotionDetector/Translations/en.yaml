@@ -9,23 +9,12 @@ window:
       mjpeg_url: "MJPEG URL"
       mms_stream: "MMS stream"
     device_name: "Camera {0}"
-    detector_label: "Detector"
-    detector_none: "No detector (capture continuously)"
-    parameters_label: "Parameters"
-    saved: "Motion detector settings saved. Running sources were restarted."
-    restart_hint: "Changing the detector restarts every running motion source."
     source_directory_missing: "The source folder '{0}' is not reachable."
     source_file_missing: "The selected video file no longer exists."
     source_stream_ended: "The source stopped delivering frames and will be reopened."
     destination_missing: "The destination folder '{0}' could not be used."
     disk_full_title: "Capture disk full"
     disk_full: "There is insufficient disk space to save captures to '{0}'. Free up space to resume saving."
-    output_type: "Output type"
-    output_image: "Image"
-    output_video: "Video"
-    output_format: "File format"
-    output_regions: "Draw detected regions on output"
-    retention_gigabytes: "Storage limit per source (GB)"
     folder_provider: "Source plugin"
     folder_label: "Source label"
     folder_source_type: "Source type"
@@ -35,6 +24,18 @@ window:
     hls_test_video: "HLS test video"
     source_added: "Motion source '{0}' saved and started."
     source_removed: "Motion source '{0}' removed."
+  options:
+    detector_label: "Detector"
+    detector_none: "No detector (capture continuously)"
+    parameters_label: "Parameters"
+    saved: "Motion detector settings saved. Running sources were restarted."
+    restart_hint: "Changing the detector restarts every running motion source."
+    output_type: "Output type"
+    output_image: "Image"
+    output_video: "Video"
+    output_format: "File format"
+    output_regions: "Draw detected regions on output"
+    retention_gigabytes: "Storage limit per source (GB)"
     parameter:
       movement_pixels: "Minimum movement (pixels)"
       confidence_percent: "Minimum detection confidence (%)"
@@ -49,7 +50,6 @@ window:
       canny_high: "Canny high threshold"
       change_percent: "Minimum edge change (%)"
       difference_percent: "Minimum perceptual difference (%)"
-  options:
     page: "Motion detector"
     hint: "The selected detector applies to every motion source. Changing it restarts running sources."
   motion:
@@ -76,8 +76,9 @@ dialog:
 common:
   save: "Save"
 message:
-  general:
+  options:
     catalog_unavailable: "Open a catalog before configuring motion detection."
+  general:
     native_unavailable: "The bundled OpenCV runtime could not be loaded on this platform."
     source_url_invalid: "Enter a valid absolute URL, including the scheme."
     source_open_failed: "The source could not be opened. Check the device, file or stream URL."

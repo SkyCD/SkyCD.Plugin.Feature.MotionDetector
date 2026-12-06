@@ -85,7 +85,7 @@ public sealed class LocalizationCatalogTests
         var english = Parse(RegisteredCatalog().GetCatalog("en")!);
 
         Assert.Contains(english.Keys, key => key.StartsWith("window.motion.detector.", StringComparison.Ordinal));
-        Assert.Contains(english.Keys, key => key.StartsWith("window.general.parameter.", StringComparison.Ordinal));
+        Assert.Contains(english.Keys, key => key.StartsWith("window.options.parameter.", StringComparison.Ordinal));
         Assert.True(english.ContainsKey("window.general.source_kind.file"));
     }
 
