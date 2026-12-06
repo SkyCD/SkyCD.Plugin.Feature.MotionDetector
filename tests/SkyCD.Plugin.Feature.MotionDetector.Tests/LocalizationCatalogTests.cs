@@ -1,0 +1,110 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using SkyCD.Plugin.Feature.MotionDetector.Configuration;
+using SkyCD.Plugin.Feature.MotionDetector.Models;
+using SkyCD.SDK.Localization;
+using Xunit;
+using YamlDotNet.Serialization;
+
+namespace SkyCD.Plugin.Feature.MotionDetector.Tests;
+
+public sealed class LocalizationCatalogTests
+{
+    [Fact]
+    public void SupportedCulturesAreEnglishAndLithuanian()
+    {
+        Assert.Equivalent(new[] { "en", "lt" }, RegisteredCatalog().GetSupportedCultures());
+    }
+
+    [Fact]
+    public void CatalogServesOnlyTheRequestedLanguage()
+    {
+        var catalogs = RegisteredCatalog();
+
+        Assert.Contains("Motion detector", catalogs.GetCatalog("en"));
+        Assert.DoesNotContain("Judesio detektorius", catalogs.GetCatalog("en"));
+        Assert.Contains("Judesio detektorius", catalogs.GetCatalog("lt"));
+    }
+
+    [Fact]
+    public void UnknownCultureReturnsNullSoTheHostFallsBackToEnglish()
+    {
+        Assert.Null(RegisteredCatalog().GetCatalog("fr"));
+    }
+
+    [Fact]
+    public void BlankCultureIsRejected()
+    {
+        Assert.Throws<ArgumentException>(() => RegisteredCatalog().GetCatalog(" "));
+    }
+
+    [Fact]
+    public void CatalogsMatchTheEmbeddedDocuments()
+    {
+        var catalogs = RegisteredCatalog();
+        var translations = new MotionDetectorPlugin().GetTranslations();
+
+        Assert.Equivalent(new[] { "en", "lt" }, translations.Keys);
+        Assert.Equal(catalogs.GetCatalog("en"), translations["en"]);
+        Assert.Equal(catalogs.GetCatalog("lt"), translations["lt"]);
+    }
+
+    [Fact]
+    public void CatalogsParseToIdenticalFlatKeySets()
+    {
+        var catalogs = RegisteredCatalog();
+        var english = Parse(catalogs.GetCatalog("en")!);
+        var lithuanian = Parse(catalogs.GetCatalog("lt")!);
+
+        Assert.Equivalent(english.Keys, lithuanian.Keys);
+        Assert.All(english.Values, value => Assert.NotNull(value));
+    }
+
+    [Fact]
+    public void EnglishCatalogCoversEveryStaticKey()
+    {
+        var english = Parse(RegisteredCatalog().GetCatalog("en")!);
+        const string scope = "plugins.feature.motiondetector.";
+        var fields = typeof(MotionDetectorKeys).GetFields(BindingFlags.Public | BindingFlags.Static)
+            .Where(field => field.IsLiteral)
+            .Select(field => (string)field.GetRawConstantValue()!);
+
+        Assert.NotEmpty(fields);
+        foreach (var key in fields)
+        {
+            Assert.StartsWith(scope, key);
+            Assert.True(english.ContainsKey(key[scope.Length..]), $"Missing key: {key}");
+        }
+    }
+
+    [Fact]
+    public void EnglishCatalogCoversDetectorAndParameterKeyFamilies()
+    {
+        var english = Parse(RegisteredCatalog().GetCatalog("en")!);
+
+        Assert.Contains(english.Keys, key => key.StartsWith("ui.Detector.", StringComparison.Ordinal));
+        Assert.Contains(english.Keys, key => key.StartsWith("ui.Parameter.", StringComparison.Ordinal));
+        Assert.True(english.ContainsKey("ui.SourceKind.File"));
+    }
+
+    private static EmbeddedTranslationCatalog RegisteredCatalog()
+    {
+        var plugin = new MotionDetectorPlugin();
+        var registry = new RecordingRegistry();
+        plugin.InitializeTranslationRegistry(registry);
+        return Assert.IsType<EmbeddedTranslationCatalog>(registry.Registered);
+    }
+
+    private sealed class RecordingRegistry : ITranslationRegistry
+    {
+        public EmbeddedTranslationCatalog? Registered { get; private set; }
+
+        public void RegisterCatalog(EmbeddedTranslationCatalog catalog) => Registered = catalog;
+    }
+
+    private static Dictionary<string, string?> Parse(string yaml) =>
+        new DeserializerBuilder().WithDuplicateKeyChecking().Build()
+            .Deserialize<Dictionary<string, string?>>(yaml);
+}

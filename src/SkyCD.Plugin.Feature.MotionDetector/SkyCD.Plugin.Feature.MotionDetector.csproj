@@ -134,6 +134,7 @@
         <None Include="../../README.md;../../LICENSE;../../THIRD-PARTY-NOTICES.txt" Pack="true" PackagePath=""/>
         <None Include="../../Licenses/*.txt;../../Licenses/README.md" Pack="true" PackagePath="Licenses/"/>
         <EmbeddedResource Include="Assets/icon.ico" LogicalName="SkyCD.Plugin.Icon.ico"/>
+        <EmbeddedResource Include="Translations\*.yaml" />
         <AssemblyMetadata Include="AuthorUrl" Value="https://sourceforge.net/projects/skycd/"/>
     </ItemGroup>
     <Target Name="CollectMarketplaceFiles">

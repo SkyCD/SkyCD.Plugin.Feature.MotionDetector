@@ -33,7 +33,8 @@ namespace SkyCD.Plugin.Feature.MotionDetector;
 public sealed class MotionDetectorPlugin : IPluginCapability, IActivatablePluginCapability,
     ISourceFactoryPluginCapability, ISourceFactoryHostConsumer, IPluginStorageConsumer,
     IPluginConfigurationCapability, ILocalizationPluginCapability, ICatalogLifecyclePluginCapability,
-    ILiveCapturePreview, ICaptureUrlExamples, ICaptureCatalogPlacement, IHostDialogConsumer, IPluginLoggerConsumer
+    ILiveCapturePreview, ICaptureUrlExamples, ICaptureCatalogPlacement, IHostDialogConsumer, IPluginLoggerConsumer,
+    ITranslationRegistryConsumer
 {
     private const string ProviderIdentifier = "motion-detector";
 
@@ -447,7 +448,16 @@ public sealed class MotionDetectorPlugin : IPluginCapability, IActivatablePlugin
     }
 
     /// <inheritdoc />
-    public IReadOnlyDictionary<string, string> GetTranslations() => MotionDetectorTranslations.All;
+    private static readonly EmbeddedTranslationCatalog Catalogs =
+        new(typeof(MotionDetectorPlugin).Assembly, "SkyCD.Plugin.Feature.MotionDetector.Translations.");
+
+    /// <inheritdoc />
+    /// <inheritdoc />
+    public void InitializeTranslationRegistry(ITranslationRegistry registry) =>
+        registry.RegisterCatalog(Catalogs);
+
+    /// <inheritdoc />
+    public IReadOnlyDictionary<string, string> GetTranslations() => Catalogs.GetTranslations();
 
     private PluginStateStore RequireStore() =>
         storage is not null
