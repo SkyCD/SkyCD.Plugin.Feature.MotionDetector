@@ -49,7 +49,6 @@ public static class MotionDetectorKeys
     public const string LabelRequired = "ui.LabelRequired";
     public const string SourceAdded = "ui.SourceAdded";
     public const string SourceRemoved = "ui.SourceRemoved";
-    public const string FrameWritten = "ui.FrameWritten";
     public const string FrameWriteFailed = "ui.FrameWriteFailed";
     public const string DiskFullTitle = "ui.DiskFullTitle";
     public const string DiskFull = "ui.DiskFull";
