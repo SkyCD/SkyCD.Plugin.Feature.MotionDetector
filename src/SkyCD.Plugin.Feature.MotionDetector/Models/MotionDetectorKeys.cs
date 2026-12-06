@@ -3,7 +3,7 @@ namespace SkyCD.Plugin.Feature.MotionDetector.Models;
 /// <summary>Localization keys owned by the motion detector plugin, namespaced to its plugin id.</summary>
 public static class MotionDetectorKeys
 {
-    private const string Prefix = "plugins.SkyCD.Plugin.MotionDetector.ui.";
+    private const string Prefix = "plugins.feature.motiondetector.ui.";
 
     public const string ProviderName = Prefix + "ProviderName";
     public const string SourceKindFile = Prefix + "SourceKind.File";

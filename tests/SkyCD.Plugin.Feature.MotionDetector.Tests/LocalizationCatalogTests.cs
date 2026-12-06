@@ -66,7 +66,7 @@ public sealed class LocalizationCatalogTests
     public void EnglishCatalogCoversEveryStaticKey()
     {
         var english = Parse(RegisteredCatalog().GetCatalog("en")!);
-        const string scope = "plugins.SkyCD.Plugin.MotionDetector.";
+        const string scope = "plugins.feature.motiondetector.";
         var fields = typeof(MotionDetectorKeys).GetFields(BindingFlags.Public | BindingFlags.Static)
             .Where(field => field.IsLiteral)
             .Select(field => (string)field.GetRawConstantValue()!);
