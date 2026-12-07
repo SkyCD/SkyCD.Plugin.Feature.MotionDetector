@@ -38,12 +38,12 @@ internal sealed class DestinationWatcher : IDisposable
     private readonly HashSet<string> known = new(StringComparer.OrdinalIgnoreCase);
     private readonly CancellationTokenSource cancellation;
     private readonly Task pump;
-    private readonly IPluginLogger? logger;
+    private readonly ILogger? logger;
     private bool disposed;
 
     public DestinationWatcher(SourceConfiguration source, ISourceFactoryHostApi host, Action<string> report,
         string? catalogParentId = null, (double Latitude, double Longitude)? coordinates = null,
-        string? captureDirectory = null, CancellationToken catalogToken = default, IPluginLogger? logger = null)
+        string? captureDirectory = null, CancellationToken catalogToken = default, ILogger? logger = null)
     {
         this.source = source;
         this.host = host;

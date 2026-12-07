@@ -40,7 +40,7 @@ internal sealed class CaptureSourceRunner : IDisposable
     private readonly string captureDirectory;
     private readonly string fileSourceId;
     private readonly CaptureRetention retention;
-    private readonly IPluginLogger? logger;
+    private readonly ILogger? logger;
     private bool diskFullReported;
     private readonly CancellationTokenSource cancellation;
     private readonly CancellationToken catalogToken;
@@ -53,7 +53,7 @@ internal sealed class CaptureSourceRunner : IDisposable
         ISourceFactoryHostApi host, Action<string> report, string? catalogParentId = null,
         (double Latitude, double Longitude)? coordinates = null, CaptureOutputSettings? output = null,
         Action<string>? reportDiskFull = null, CancellationToken catalogToken = default,
-        IPluginLogger? logger = null)
+        ILogger? logger = null)
     {
         this.source = source;
         this.settings = settings;
