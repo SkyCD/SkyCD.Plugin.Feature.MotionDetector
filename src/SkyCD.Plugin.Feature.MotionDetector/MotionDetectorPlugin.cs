@@ -30,12 +30,14 @@ namespace SkyCD.Plugin.Feature.MotionDetector;
 /// Contributes motion-detector capture sources to Add To List, runs one bounded capture loop per configured
 /// source, and stores sources plus detector settings in the open catalog through plugin storage.
 /// </summary>
-public sealed class MotionDetectorPlugin : IPluginCapability, IActivatablePluginCapability,
+public sealed class MotionDetectorPlugin(ITranslationProvider? translations = null, IHostDialogService? dialogApi = null) : IPluginCapability, IActivatablePluginCapability,
     ISourceFactoryPluginCapability, ISourceFactoryHostConsumer, IPluginStorageConsumer,
     IPluginConfigurationCapability, ILocalizationPluginCapability, ICatalogLifecyclePluginCapability,
-    ILiveCapturePreview, ICaptureUrlExamples, ICaptureCatalogPlacement, IHostDialogConsumer, IPluginLoggerConsumer,
+    ILiveCapturePreview, ICaptureUrlExamples, ICaptureCatalogPlacement, IPluginLoggerConsumer,
     ITranslationRegistryConsumer
 {
+    private readonly ITranslationProvider text = translations ?? new ScopedTranslationProvider(MotionDetectorKeys.Text);
+
     private const string ProviderIdentifier = "motion-detector";
 
     private readonly object gate = new();
@@ -46,7 +48,6 @@ public sealed class MotionDetectorPlugin : IPluginCapability, IActivatablePlugin
     private CaptureOutputSettings outputSettings = new();
     private IPluginStorageApi? storage;
     private ISourceFactoryHostApi? captureHost;
-    private IHostDialogApi? dialogApi;
     private IPluginLogger? logger;
     private int diskFullDialogOpen;
     private bool activated;
@@ -61,9 +62,7 @@ public sealed class MotionDetectorPlugin : IPluginCapability, IActivatablePlugin
     public string ProviderId => ProviderIdentifier;
 
     /// <inheritdoc />
-    public string DisplayName => MotionDetectorKeys.Text.Get(MotionDetectorKeys.ProviderName);
-
-    public void InitializeDialogApi(IHostDialogApi dialogApi) => this.dialogApi = dialogApi;
+    public string DisplayName => text.Get(MotionDetectorKeys.ProviderName);
 
     public void InitializeLogger(IPluginLogger logger) => this.logger = logger;
 
@@ -76,7 +75,7 @@ public sealed class MotionDetectorPlugin : IPluginCapability, IActivatablePlugin
 
         try
         {
-            var localizer = MotionDetectorKeys.Text;
+            var localizer = text;
             await dialog.AskAsync(new QuestionRequest(localizer.Get(MotionDetectorKeys.DiskFullTitle),
                 localizer.Format(MotionDetectorKeys.DiskFull, destination), QuestionButtons.Ok)).ConfigureAwait(false);
         }
@@ -220,7 +219,7 @@ public sealed class MotionDetectorPlugin : IPluginCapability, IActivatablePlugin
                                               or ArgumentException or NotSupportedException)
         {
             return SourceProbeResult.Unavailable(
-                MotionDetectorKeys.Text.Format(MotionDetectorKeys.DestinationMissing,
+                text.Format(MotionDetectorKeys.DestinationMissing,
                     configuration.DestinationFolder));
         }
 
@@ -324,7 +323,7 @@ public sealed class MotionDetectorPlugin : IPluginCapability, IActivatablePlugin
 
         await SyncRuntimeAsync().ConfigureAwait(false);
         SourcesChanged?.Invoke(this, EventArgs.Empty);
-        Report(MotionDetectorKeys.Text.Format(MotionDetectorKeys.SourceAdded, label));
+        Report(text.Format(MotionDetectorKeys.SourceAdded, label));
         return configuration;
     }
 
@@ -357,7 +356,7 @@ public sealed class MotionDetectorPlugin : IPluginCapability, IActivatablePlugin
         SourcesChanged?.Invoke(this, EventArgs.Empty);
         if (removed is not null)
         {
-            Report(MotionDetectorKeys.Text.Format(MotionDetectorKeys.SourceRemoved, removed.Label));
+            Report(text.Format(MotionDetectorKeys.SourceRemoved, removed.Label));
         }
     }
 
@@ -706,5 +705,5 @@ public sealed class MotionDetectorPlugin : IPluginCapability, IActivatablePlugin
             TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
     }
 
-    private static string Get(string key) => MotionDetectorKeys.Text.Get(key);
+    private string Get(string key) => text.Get(key);
 }
