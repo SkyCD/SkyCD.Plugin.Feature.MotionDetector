@@ -30,10 +30,10 @@ namespace SkyCD.Plugin.Feature.MotionDetector;
 /// Contributes motion-detector capture sources to Add To List, runs one bounded capture loop per configured
 /// source, and stores sources plus detector settings in the open catalog through plugin storage.
 /// </summary>
-public sealed class MotionDetectorPlugin(ITranslationProvider? translations = null, IHostDialogService? dialogApi = null) : IPluginCapability, IActivatablePluginCapability,
+public sealed class MotionDetectorPlugin(ITranslationProvider? translations = null, IHostDialogService? dialogApi = null, ILogger? logger = null) : IPluginCapability, IActivatablePluginCapability,
     ISourceFactoryPluginCapability, ISourceFactoryHostConsumer, IPluginStorageConsumer,
     IPluginConfigurationCapability, ILocalizationPluginCapability, ICatalogLifecyclePluginCapability,
-    ILiveCapturePreview, ICaptureUrlExamples, ICaptureCatalogPlacement, IPluginLoggerConsumer,
+    ILiveCapturePreview, ICaptureUrlExamples, ICaptureCatalogPlacement,
     ITranslationRegistryConsumer
 {
     private readonly ITranslationProvider text = translations ?? new ScopedTranslationProvider(MotionDetectorKeys.Text);
@@ -48,7 +48,6 @@ public sealed class MotionDetectorPlugin(ITranslationProvider? translations = nu
     private CaptureOutputSettings outputSettings = new();
     private IPluginStorageApi? storage;
     private ISourceFactoryHostApi? captureHost;
-    private IPluginLogger? logger;
     private int diskFullDialogOpen;
     private bool activated;
     private bool suspended;
@@ -63,8 +62,6 @@ public sealed class MotionDetectorPlugin(ITranslationProvider? translations = nu
 
     /// <inheritdoc />
     public string DisplayName => text.Get(MotionDetectorKeys.ProviderName);
-
-    public void InitializeLogger(IPluginLogger logger) => this.logger = logger;
 
     private async Task ShowDiskFullAsync(string destination)
     {
