@@ -10,7 +10,7 @@ Use the .NET 10 SDK and a SkyCD checkout that includes the capture UI contracts.
 
 ```sh
 git clone https://github.com/SkyCD/SkyCD.git .host/SkyCD
-git -C .host/SkyCD checkout ef55130e6e19642605fbd71f14111bc636155990
+git -C .host/SkyCD checkout main
 dotnet restore --locked-mode
 dotnet test -c Release --no-restore
 ```
