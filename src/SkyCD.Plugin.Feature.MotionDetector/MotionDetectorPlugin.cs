@@ -14,7 +14,7 @@ using SkyCD.Plugin.Feature.MotionDetector.Exceptions;
 using SkyCD.Plugin.Feature.MotionDetector.Models;
 using SkyCD.Plugin.Feature.MotionDetector.Views;
 using SkyCD.SDK.Capabilities;
-using SkyCD.SDK.Capabilities.Sources;
+using ILiveSource = SkyCD.SDK.Capabilities.Sources.ILiveSource;
 using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.Configuration;
 using SkyCD.SDK.Capabilities.Storage;
@@ -77,7 +77,7 @@ public sealed partial class MotionDetectorPlugin(ICatalogService? catalog = null
     public bool IsCatalogAvailable => catalog?.OpenedCatalogPath is not null;
 
     /// <inheritdoc />
-    public IReadOnlyList<SourceKind> GetSourceKinds() =>
+    internal IReadOnlyList<SourceKind> GetSourceKinds() =>
     [
         new(CaptureSourceKinds.Device, Get(MotionDetectorKeys.SourceKindDevice),
             Get(MotionDetectorKeys.LocationDevice), UseDevicePicker: true),
@@ -87,11 +87,11 @@ public sealed partial class MotionDetectorPlugin(ICatalogService? catalog = null
     ];
 
     /// <inheritdoc />
-    public IReadOnlyList<SourceDevice> GetDevices(string kindId) =>
+    internal IReadOnlyList<SourceDevice> GetDevices(string kindId) =>
         kindId == CaptureSourceKinds.Device ? DeviceEnumerator.Enumerate() : [];
 
     /// <inheritdoc />
-    public Task<SourceProbeResult> ProbeAsync(SourceConfiguration configuration,
+    internal Task<SourceProbeResult> ProbeAsync(SourceConfiguration configuration,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(configuration);
@@ -157,7 +157,7 @@ public sealed partial class MotionDetectorPlugin(ICatalogService? catalog = null
     }
 
     /// <inheritdoc />
-    public Task<SourcePreviewResult> CapturePreviewAsync(SourceConfiguration configuration,
+    internal Task<SourcePreviewResult> CapturePreviewAsync(SourceConfiguration configuration,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(configuration);
@@ -165,15 +165,15 @@ public sealed partial class MotionDetectorPlugin(ICatalogService? catalog = null
     }
 
     /// <inheritdoc />
-    public IReadOnlyList<SourceDetectorDescriptor> GetDetectors() => DetectorCatalog.Describe();
+    internal IReadOnlyList<SourceDetectorDescriptor> GetDetectors() => DetectorCatalog.Describe();
 
-    public SourceDetectorSettings GetDetectorSettings() =>
+    internal SourceDetectorSettings GetDetectorSettings() =>
         storage is null ? PluginStateStore.DefaultSettings() : new PluginStateStore(storage).LoadSettings();
 
     public CaptureOutputSettings GetOutputSettings() =>
         storage is null ? new CaptureOutputSettings() : new PluginStateStore(storage).LoadOutputSettings();
 
-    public Task SaveCaptureSettingsAsync(SourceDetectorSettings updated, CaptureOutputSettings output,
+    internal Task SaveCaptureSettingsAsync(SourceDetectorSettings updated, CaptureOutputSettings output,
         CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();

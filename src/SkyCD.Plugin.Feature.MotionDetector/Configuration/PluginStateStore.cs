@@ -4,7 +4,6 @@ using System.Globalization;
 using System.Linq;
 using SkyCD.Plugin.Feature.MotionDetector.Detectors;
 using SkyCD.Plugin.Feature.MotionDetector.Models;
-using SkyCD.SDK.Capabilities.Sources;
 using SkyCD.SDK.Capabilities.Storage;
 using SkyCD.SDK.Services;
 

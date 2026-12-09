@@ -12,7 +12,6 @@ using SkyCD.Plugin.Feature.MotionDetector.Configuration;
 using SkyCD.Plugin.Feature.MotionDetector.Detectors;
 using SkyCD.Plugin.Feature.MotionDetector.Exceptions;
 using SkyCD.Plugin.Feature.MotionDetector.Models;
-using SkyCD.SDK.Capabilities.Sources;
 using SkyCD.UI.Localization;
 
 using SkyCD.SDK.Capabilities.Logging;

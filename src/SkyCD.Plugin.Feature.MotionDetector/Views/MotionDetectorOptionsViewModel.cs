@@ -9,7 +9,6 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using IconPacks.Avalonia.Lucide;
 using SkyCD.Plugin.Feature.MotionDetector.Exceptions;
 using SkyCD.Plugin.Feature.MotionDetector.Models;
-using SkyCD.SDK.Capabilities.Sources;
 using SkyCD.SDK.Capabilities.Configuration;
 using SkyCD.UI.Localization;
 
@@ -45,7 +44,7 @@ public sealed record CaptureFormatChoice(CaptureOutputFormat Format)
 /// <summary>A numeric detector parameter bound to a slider row on the options page.</summary>
 public sealed partial class DetectorParameterRow : ObservableObject
 {
-    public DetectorParameterRow(SourceDetectorParameter parameter, double value)
+    internal DetectorParameterRow(SourceDetectorParameter parameter, double value)
     {
         Key = parameter.Key;
         DisplayName = parameter.DisplayName;
