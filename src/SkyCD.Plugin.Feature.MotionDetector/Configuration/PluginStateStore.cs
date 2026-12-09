@@ -11,9 +11,9 @@ namespace SkyCD.Plugin.Feature.MotionDetector.Configuration;
 
 /// <summary>
 /// Plugin-owned persistence for configured sources and the global detector settings. Records live in the open
-/// catalog through <see cref="IPluginStorageApi"/>, so the host never keeps motion-detector state.
+/// catalog through <see cref="IPluginDataStorage"/>, so the host never keeps motion-detector state.
 /// </summary>
-internal sealed class PluginStateStore(IPluginStorageApi storage)
+internal sealed class PluginStateStore(IPluginDataStorage storage)
 {
     private const string SourcesCollection = "sources";
     private const string SettingsCollection = "settings";

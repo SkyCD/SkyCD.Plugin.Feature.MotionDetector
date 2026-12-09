@@ -46,7 +46,7 @@ public sealed class MotionDetectorPlugin(ITranslationProvider? translations = nu
     private readonly Dictionary<string, CaptureSourceRunner> runners = new(StringComparer.Ordinal);
     private SourceDetectorSettings settings = PluginStateStore.DefaultSettings();
     private CaptureOutputSettings outputSettings = new();
-    private IPluginStorageApi? storage;
+    private IPluginDataStorage? storage;
     private ISourceFactoryHostApi? captureHost;
     private int diskFullDialogOpen;
     private bool activated;
@@ -102,7 +102,7 @@ public sealed class MotionDetectorPlugin(ITranslationProvider? translations = nu
     }
 
     /// <inheritdoc />
-    public void InitializeStorage(IPluginStorageApi pluginStorage)
+    public void InitializeStorage(IPluginDataStorage pluginStorage)
     {
         ArgumentNullException.ThrowIfNull(pluginStorage);
         storage = pluginStorage;

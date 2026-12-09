@@ -869,15 +869,19 @@ public sealed class MotionDetectorTests
         }
     }
 
-    private sealed class CatalogStorage : IPluginStorageApi
+    private sealed class CatalogStorage : IPluginDataStorage
     {
-        public IPluginStorageApi? Current { get; set; }
+        public IPluginDataStorage? Current { get; set; }
 
-        public IPluginCollection OpenCollection(string name) =>
-            (Current ?? throw new InvalidOperationException("No catalog is open.")).OpenCollection(name);
+        private IPluginDataStorage Storage => Current ?? throw new InvalidOperationException("No catalog is open.");
+
+        public IPluginCollection OpenCollection(string name) => Storage.OpenCollection(name);
+
+        public IPluginTemporaryCollection CreateTemporaryCollection(string name) =>
+            Storage.CreateTemporaryCollection(name);
     }
 
-    private sealed class FakeStorage : IPluginStorageApi
+    private sealed class FakeStorage : IPluginDataStorage
     {
         private readonly Dictionary<string, FakeCollection> collections = new(StringComparer.Ordinal);
 
@@ -892,7 +896,9 @@ public sealed class MotionDetectorTests
             return collection;
         }
 
-        private sealed class FakeCollection(string name) : IPluginCollection
+        public IPluginTemporaryCollection CreateTemporaryCollection(string name) => new FakeCollection(name);
+
+        private sealed class FakeCollection(string name) : IPluginTemporaryCollection
         {
             private readonly Dictionary<string, PluginDocumentRecord> records = new(StringComparer.Ordinal);
 
@@ -907,6 +913,8 @@ public sealed class MotionDetectorTests
                 records[id] = new PluginDocumentRecord(id, fields);
 
             public void Delete(string id) => records.Remove(id);
+
+            public void Dispose() => records.Clear();
         }
     }
 }
