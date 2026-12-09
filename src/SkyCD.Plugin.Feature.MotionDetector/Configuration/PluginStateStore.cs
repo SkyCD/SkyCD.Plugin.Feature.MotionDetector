@@ -11,70 +11,13 @@ using SkyCD.SDK.Services;
 namespace SkyCD.Plugin.Feature.MotionDetector.Configuration;
 
 /// <summary>
-/// Plugin-owned persistence for configured sources and the global detector settings. Records live in the open
-/// catalog through <see cref="IPluginDocumentService"/>, so the host never keeps motion-detector state.
+/// Stores defaults for newly configured sources in the plugin database.
 /// </summary>
-internal sealed class PluginStateStore(IPluginDocumentService storage)
+internal sealed class PluginStateStore(IPluginDatabaseService storage)
 {
-    private const string SourcesCollection = "sources";
     private const string SettingsCollection = "settings";
     private const string SettingsId = "detector-settings";
     private const string ParameterPrefix = "param.";
-
-    public IReadOnlyList<SourceConfiguration> LoadSources()
-    {
-        var collection = storage.OpenCollection(SourcesCollection);
-        var sources = new List<SourceConfiguration>();
-        foreach (var record in collection.GetAll())
-        {
-            var source = ReadSource(record);
-            if (source is not null)
-            {
-                sources.Add(source);
-            }
-        }
-
-        return sources;
-    }
-
-    public void SaveSource(SourceConfiguration source, string? catalogParentId = null,
-        (double Latitude, double Longitude)? coordinates = null)
-    {
-        ArgumentNullException.ThrowIfNull(source);
-        storage.OpenCollection(SourcesCollection).Upsert(source.SourceId, new Dictionary<string, object?>
-        {
-            ["SourceId"] = source.SourceId,
-            ["KindId"] = source.KindId,
-            ["Location"] = source.Location,
-            ["DestinationFolder"] = source.DestinationFolder,
-            ["CatalogFolder"] = source.CatalogFolder,
-            ["CatalogParentId"] = catalogParentId,
-            ["Latitude"] = coordinates?.Latitude,
-            ["Longitude"] = coordinates?.Longitude,
-            ["Label"] = source.Label
-        });
-    }
-
-    public string? GetSourceParent(string sourceId) =>
-        storage.OpenCollection(SourcesCollection).Get(sourceId) is { } record
-            ? ReadString(record.Fields, "CatalogParentId")
-            : null;
-
-    public (double Latitude, double Longitude)? GetSourceCoordinates(string sourceId)
-    {
-        var record = storage.OpenCollection(SourcesCollection).Get(sourceId);
-        return record is not null &&
-               record.Fields.TryGetValue("Latitude", out var latitude) && TryReadDouble(latitude, out var lat) &&
-               record.Fields.TryGetValue("Longitude", out var longitude) && TryReadDouble(longitude, out var lon)
-            ? (lat, lon)
-            : null;
-    }
-
-    public void DeleteSource(string sourceId)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(sourceId);
-        storage.OpenCollection(SourcesCollection).Delete(sourceId);
-    }
 
     public SourceDetectorSettings LoadSettings()
     {
@@ -141,27 +84,6 @@ internal sealed class PluginStateStore(IPluginDocumentService storage)
     public static SourceDetectorSettings DefaultSettings() =>
         new(DetectorCatalog.FrameDifference,
             DetectorCatalog.Normalize(DetectorCatalog.FrameDifference, stored: null));
-
-    private static SourceConfiguration? ReadSource(PluginDocumentRecord record)
-    {
-        var sourceId = ReadString(record.Fields, "SourceId") ?? record.Id;
-        var kindId = ReadString(record.Fields, "KindId");
-        var location = ReadString(record.Fields, "Location");
-        var destination = ReadString(record.Fields, "DestinationFolder");
-        if (string.IsNullOrWhiteSpace(sourceId) || string.IsNullOrWhiteSpace(kindId) ||
-            string.IsNullOrWhiteSpace(location) || string.IsNullOrWhiteSpace(destination))
-        {
-            return null;
-        }
-
-        return new SourceConfiguration(
-            sourceId,
-            kindId,
-            location,
-            destination,
-            ReadString(record.Fields, "CatalogFolder") ?? "Motion",
-            ReadString(record.Fields, "Label") ?? kindId);
-    }
 
     private static string? ReadString(IReadOnlyDictionary<string, object?> fields, string key) =>
         fields.TryGetValue(key, out var value) ? value?.ToString() : null;

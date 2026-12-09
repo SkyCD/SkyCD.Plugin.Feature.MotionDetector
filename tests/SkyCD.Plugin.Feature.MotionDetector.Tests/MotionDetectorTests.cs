@@ -35,8 +35,8 @@ public sealed class MotionDetectorTests
     {
         var plugin = new MotionDetectorPlugin();
 
-        Assert.IsAssignableFrom<IActivatablePluginCapability>(plugin);
-        Assert.IsAssignableFrom<ISourceFactoryPluginCapability>(plugin);
+        Assert.Equal(LiveSourceType.SourceFactory, Assert.IsAssignableFrom<ILiveSource>(plugin).Type);
+        Assert.Equal("motion-detector.capture", Assert.Single(plugin.SupportedFolderTypes));
         var configuration = Assert.IsAssignableFrom<IPluginConfigurationCapability>(plugin);
         Assert.Equal("motion-detector", Assert.Single(configuration.Configurations).ConfigurationId);
         Assert.IsNotAssignableFrom<IMenuPluginCapability>(plugin);
@@ -126,24 +126,14 @@ public sealed class MotionDetectorTests
     }
 
     [Fact]
-    public void StateStore_RoundTripsSourcesAndSettings()
+    public void StateStore_RoundTripsDetectorDefaults()
     {
         var storage = new FakeStorage();
-        var source = new SourceConfiguration(
-            "source-1",
-            CaptureSourceKinds.JpegUrl,
-            "http://camera.local/frame.jpg",
-            @"D:\captures",
-            "Motion",
-            "Front door");
-
-        new PluginStateStore(storage).SaveSource(source);
         new PluginStateStore(storage).SaveSettings(new SourceDetectorSettings(
             DetectorCatalog.Mog2, new Dictionary<string, double> { ["learningRate"] = 0.5 }));
 
         var reloaded = new PluginStateStore(storage);
 
-        Assert.Equal(source, Assert.Single(reloaded.LoadSources()));
         var settings = reloaded.LoadSettings();
         Assert.Equal(DetectorCatalog.Mog2, settings.DetectorId);
         Assert.Equal(0.5, settings.Parameters["learningRate"]);
@@ -160,19 +150,6 @@ public sealed class MotionDetectorTests
 
         Assert.Equal(DetectorCatalog.FrameDifference, loaded.DetectorId);
         Assert.Equal(PluginStateStore.DefaultSettings().Parameters, loaded.Parameters);
-    }
-
-    [Fact]
-    public void StateStore_DeletesRemovedSource()
-    {
-        var storage = new FakeStorage();
-        var store = new PluginStateStore(storage);
-        store.SaveSource(Source("source-1"));
-        store.SaveSource(Source("source-2"));
-
-        store.DeleteSource("source-1");
-
-        Assert.Equal("source-2", Assert.Single(new PluginStateStore(storage).LoadSources()).SourceId);
     }
 
     [Fact]
@@ -339,31 +316,7 @@ public sealed class MotionDetectorTests
     }
 
     [Fact]
-    public async Task AddSourceAsync_PersistsAndReportsWithoutACaptureLoopWhenInactive()
-    {
-        using var workspace = new TestWorkspace();
-        var storage = new FakeStorage();
-        var host = new FakeHost { IsCatalogOpen = true };
-        var plugin = new MotionDetectorPlugin(storage: storage);
-        plugin.InitializeSourceFactoryHost(host);
-
-        var destination = workspace.Root;
-
-        var added = await plugin.AddSourceAsync(new SourceDraft(
-            CaptureSourceKinds.JpegUrl, "http://camera.local/frame.jpg", destination, string.Empty, string.Empty),
-            "selected", CancellationToken.None);
-
-        Assert.Equal(CaptureSourceKinds.JpegUrl, added.KindId);
-        Assert.Equal("Motion", added.CatalogFolder);
-        Assert.Equal(CaptureSourceKinds.JpegUrl, added.Label);
-        Assert.Equal(added, Assert.Single(plugin.GetSources()));
-        Assert.Equal(added, Assert.Single(new PluginStateStore(storage).LoadSources()));
-        Assert.Equal("selected", new PluginStateStore(storage).GetSourceParent(added.SourceId));
-        Assert.Contains(host.Messages, message => message.Contains(MotionDetectorKeys.SourceAdded, StringComparison.Ordinal));
-    }
-
-    [Fact]
-    public async Task CatalogLifecycle_UsesTheCurrentCatalogAndResumesOnlyItsSources()
+    public async Task Registration_StopsTheRunnerAndOnlyResumesUnderTheNewToken()
     {
         using var workspace = new TestWorkspace();
         Assert.True(NativeOpenCv.EnsureLoaded());
@@ -382,57 +335,48 @@ public sealed class MotionDetectorTests
             Location = clip.Complete(),
             DestinationFolder = workspace.GetPath("captures-a")
         };
-        var catalogA = new FakeStorage();
-        var catalogB = new FakeStorage();
-        var storage = new CatalogStorage { Current = catalogA };
-        var store = new PluginStateStore(catalogA);
+        var host = new FakeCatalog { OpenedCatalogPath = "catalog-a" };
+        var plugin = new MotionDetectorPlugin(host);
         var detector = new SourceDetectorSettings(DetectorCatalog.FrameDifference,
             new Dictionary<string, double> { ["threshold"] = 40 });
         var output = new CaptureOutputSettings(RetentionGigabytes: 2m);
-        store.SaveSettings(detector, output);
-        store.SaveSource(source);
-        var host = new FakeHost { IsCatalogOpen = true };
-        var plugin = new MotionDetectorPlugin(storage: storage);
-        plugin.InitializeSourceFactoryHost(host);
+        var folder = new CatalogRecord(source.SourceId, "Motion", CatalogRecordKind.Folder)
+        {
+            SourceType = Assert.Single(plugin.SupportedFolderTypes),
+            Properties = new Dictionary<string, object?>
+            {
+                ["skycd.live_source_root"] = source.DestinationFolder,
+                ["skycd.motion_detector_configuration"] = System.Text.Json.JsonSerializer.Serialize(new
+                {
+                    Kind = source.KindId,
+                    source.Location,
+                    Detector = detector,
+                    Output = output
+                })
+            }
+        };
+        var first = new FakeToken();
+        var second = new FakeToken();
 
         try
         {
-            await plugin.ActivateAsync();
-            var firstImport = await host.FinalizedFrame.Task.WaitAsync(TimeSpan.FromSeconds(10));
-            Assert.Equal(source.SourceId, firstImport.Properties[ICaptureCatalogPlacement.SourceIdProperty]);
+            await plugin.RegisterAsync(folder, first, CancellationToken.None);
+            await host.ImportedFrame.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            Assert.Same(first, host.LastToken);
 
-            host.IsCatalogOpen = false;
-            storage.Current = null;
-            plugin.OnCatalogLifecycle(CatalogLifecycle.Closed, null);
-            Assert.Empty(plugin.GetSources());
+            await plugin.UnregisterAsync(first, CancellationToken.None);
+            var next = host.NextFrame();
+            var idle = Task.Delay(1500);
+            Assert.Same(idle, await Task.WhenAny(next, idle));
 
-            var catalogBImport = host.NextFinalizedFrame();
-            storage.Current = catalogB;
-            host.IsCatalogOpen = true;
-            plugin.OnCatalogLifecycle(CatalogLifecycle.Opened, "catalog-b");
-            Assert.Empty(plugin.GetSources());
-            Assert.Equal(new CaptureOutputSettings(), plugin.GetOutputSettings());
-            Assert.Equal(PluginStateStore.DefaultSettings().Parameters, plugin.GetDetectorSettings().Parameters);
-            var noImportWindow = Task.Delay(1500);
-            Assert.Same(noImportWindow, await Task.WhenAny(catalogBImport, noImportWindow));
-
-            host.IsCatalogOpen = false;
-            storage.Current = null;
-            plugin.OnCatalogLifecycle(CatalogLifecycle.Closed, null);
-
-            var resumedImport = host.NextFinalizedFrame();
-            storage.Current = catalogA;
-            host.IsCatalogOpen = true;
-            plugin.OnCatalogLifecycle(CatalogLifecycle.Opened, "catalog-a");
-            Assert.Equal(source, Assert.Single(plugin.GetSources()));
-            Assert.Equal(output, plugin.GetOutputSettings());
-            Assert.Equal(40, plugin.GetDetectorSettings().Parameters["threshold"]);
-            var resumed = await resumedImport.WaitAsync(TimeSpan.FromSeconds(10));
-            Assert.Equal(source.SourceId, resumed.Properties[ICaptureCatalogPlacement.SourceIdProperty]);
+            await plugin.RegisterAsync(folder, second, CancellationToken.None);
+            await next.WaitAsync(TimeSpan.FromSeconds(10));
+            Assert.Same(second, host.LastToken);
         }
         finally
         {
-            await plugin.DeactivateAsync();
+            await plugin.UnregisterAsync(first, CancellationToken.None);
+            await plugin.UnregisterAsync(second, CancellationToken.None);
         }
     }
 
@@ -440,14 +384,14 @@ public sealed class MotionDetectorTests
     public async Task FrameWriter_ProducesADecodableJpegAndQueuesItForTheNamedFolder()
     {
         using var workspace = new TestWorkspace();
-        var host = new FakeHost();
+        var host = new FakeCatalog();
         var source = Source("source-1") with
         {
             CatalogFolder = "Front door",
             DestinationFolder = workspace.Root
         };
         var coordinates = (Latitude: 60.37364, Longitude: 5.339726);
-        using var watcher = new DestinationWatcher(source, host, _ => { }, "selected", coordinates);
+        using var watcher = new DestinationWatcher(source, host, new FakeToken(), _ => { }, coordinates);
 
         Assert.True(NativeOpenCv.EnsureLoaded());
         using var image = new Mat(32, 48, MatType.CV_8UC3, new Scalar(25, 50, 100));
@@ -461,20 +405,40 @@ public sealed class MotionDetectorTests
 
         var frame = await host.ImportedFrame.Task.WaitAsync(TimeSpan.FromSeconds(10));
 
-        Assert.Equal("Front door", frame.Folder);
         Assert.Equal(System.IO.Path.GetFileName(path), frame.Name);
-        Assert.Equal("selected", frame.Properties[ICaptureCatalogPlacement.ParentIdProperty]);
-        Assert.Equal(source.Location, frame.Properties["Source"]);
+        Assert.Equal(path, frame.SourceFilePath);
         Assert.Equal("60.37364", frame.Properties["GPSLatitude"]);
         Assert.Equal("5.339726", frame.Properties["GPSLongitude"]);
+
+        watcher.EnqueueExpired(path);
+        Assert.Equal(frame.Id, await host.DeletedFrame.Task.WaitAsync(TimeSpan.FromSeconds(10)));
+    }
+
+    [Fact]
+    public async Task SetupSeparatesCameraCredentialsFromPublicFolderConfiguration()
+    {
+        var plugin = new MotionDetectorPlugin();
+        using var page = Assert.IsType<PluginConfigurationPage>(await plugin.GetFormFieldsForCreateAsync(
+            Assert.Single(plugin.SupportedFolderTypes), "/catalog.skycd", null));
+        var form = Assert.IsType<Avalonia.Controls.StackPanel>(page.Content);
+        var sourceKind = form.Children.OfType<Avalonia.Controls.ComboBox>().First();
+        sourceKind.SelectedIndex = 2;
+        const string endpoint = "https://camera.local/frames?key=private-value";
+        Assert.Single(form.Children.OfType<Avalonia.Controls.TextBox>()).Text = endpoint;
+
+        var result = await page.AcceptAsync();
+
+        Assert.True(result.Success);
+        Assert.DoesNotContain("private-value", result.Settings["skycd.motion_detector_configuration"]);
+        Assert.Equal(endpoint, result.Settings[Assert.Single(plugin.SecretPropertiesNames)]);
     }
 
     [Fact]
     public async Task Probe_RequiresAnOpenCatalogAndAQualifiedDestination()
     {
         using var workspace = new TestWorkspace();
-        var plugin = new MotionDetectorPlugin(storage: new FakeStorage());
-        plugin.InitializeSourceFactoryHost(new FakeHost { IsCatalogOpen = false });
+        var host = new FakeCatalog();
+        var plugin = new MotionDetectorPlugin(host, storage: new FakeStorage());
 
         var configuration = Source("source-1");
 
@@ -482,7 +446,7 @@ public sealed class MotionDetectorTests
         Assert.False(unavailable.IsAvailable);
         Assert.False(string.IsNullOrWhiteSpace(unavailable.Message));
 
-        plugin.InitializeSourceFactoryHost(new FakeHost { IsCatalogOpen = true });
+        host.OpenedCatalogPath = "catalog";
         var withoutDestination = await plugin.ProbeAsync(configuration with { DestinationFolder = "relative" });
         Assert.False(withoutDestination.IsAvailable);
 
@@ -541,12 +505,7 @@ public sealed class MotionDetectorTests
             _ => throw new ArgumentOutOfRangeException(nameof(sourceKind), sourceKind, null)
         };
         var source = new SourceConfiguration("matrix", sourceKind, location, workspace.Root, "Matrix", "Matrix");
-        var storage = new PluginStateStore(new FakeStorage());
-        storage.SaveSource(source);
-        var restored = Assert.Single(storage.LoadSources());
-        Assert.Equal(sourceKind, restored.KindId);
-        Assert.Equal(location, restored.Location);
-        using var frame = ReadFixtureFrame(restored);
+        using var frame = ReadFixtureFrame(source);
         using var gray = new Mat();
         using var detector = Assert.IsAssignableFrom<IMotionDetector>(DetectorCatalog.Create(detectorId, null));
         var detectorSettings = new SourceDetectorSettings(detectorId, DetectorCatalog.Normalize(detectorId, null));
@@ -562,13 +521,14 @@ public sealed class MotionDetectorTests
             DetectorOverlay.DrawRegions(frame, detected);
         }
 
+        var storage = new PluginStateStore(new FakeStorage());
         foreach (var format in Enum.GetValues<CaptureOutputFormat>())
         {
             var output = new CaptureOutputSettings(format, includeRegions);
             storage.SaveSettings(detectorSettings, output);
             Assert.Equal(detectorId, storage.LoadSettings().DetectorId);
             Assert.Equal(output, storage.LoadOutputSettings());
-            VerifyCaptureOutput(frame, restored.DestinationFolder, storage.LoadOutputSettings());
+            VerifyCaptureOutput(frame, source.DestinationFolder, storage.LoadOutputSettings());
         }
     }
 
@@ -589,20 +549,17 @@ public sealed class MotionDetectorTests
         }
 
         var source = new SourceConfiguration("runner", kind, location, workspace.Root, "Motion", "Motion");
-        var host = new FakeHost { IsCatalogOpen = true };
+        var host = new FakeCatalog { OpenedCatalogPath = "catalog" };
         var output = new CaptureOutputSettings(format);
-        using var runner = new CaptureSourceRunner(source, PluginStateStore.DefaultSettings, host, _ => { },
+        using var runner = new CaptureSourceRunner(source, PluginStateStore.DefaultSettings, host, new FakeToken(), _ => { },
             coordinates: (0, 0), output: output);
         runner.Start();
         try
         {
-            var pending = await host.ImportedFrame.Task.WaitAsync(TimeSpan.FromSeconds(10));
-            Assert.EndsWith(".tmp", pending.Name, StringComparison.Ordinal);
-            var final = await host.FinalizedFrame.Task.WaitAsync(TimeSpan.FromSeconds(10));
-            Assert.Equal(Path.ChangeExtension(pending.Name, output.Extension), final.Name);
-            Assert.Equal(source.CatalogFolder, final.Folder);
-            Assert.True(File.Exists(final.Properties["FullName"]));
-            Assert.False(File.Exists(pending.Properties["FullName"]));
+            var final = await host.ImportedFrame.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            Assert.EndsWith(output.Extension, final.Name, StringComparison.OrdinalIgnoreCase);
+            Assert.True(File.Exists(final.SourceFilePath));
+            Assert.False(File.Exists(Path.ChangeExtension(final.SourceFilePath, ".tmp")));
         }
         finally
         {
@@ -779,8 +736,7 @@ public sealed class MotionDetectorTests
     public async Task OptionsSave_PersistsTheSelectedDetectorAndItsDraftParameters()
     {
         var storage = new FakeStorage();
-        var plugin = new MotionDetectorPlugin(storage: storage);
-        plugin.InitializeSourceFactoryHost(new FakeHost { IsCatalogOpen = true });
+        var plugin = new MotionDetectorPlugin(new FakeCatalog { OpenedCatalogPath = "catalog" }, storage: storage);
         var model = new MotionDetectorOptionsViewModel(plugin);
         var selected = model.Detectors.Single(choice => choice.Id == DetectorCatalog.BlobTracking);
         model.SelectedDetector = selected;
@@ -828,57 +784,47 @@ public sealed class MotionDetectorTests
     private static SourceConfiguration Source(string id) =>
         new(id, CaptureSourceKinds.JpegUrl, "http://camera.local/frame.jpg", @"D:\captures", "Motion", id);
 
-    private sealed class FakeHost : ISourceFactoryHostApi
+    private sealed class FakeToken : ICatalogMediaToken;
+
+    private sealed class FakeCatalog : ICatalogService
     {
-        public bool IsCatalogOpen { get; set; }
+        public string? OpenedCatalogPath { get; set; }
+        public ICatalogMediaToken? LastToken { get; private set; }
 
-        public List<string> Messages { get; } = [];
-        public TaskCompletionSource<SourceFile> ImportedFrame { get; } =
+        public TaskCompletionSource<CatalogRecord> ImportedFrame { get; private set; } =
             new(TaskCreationOptions.RunContinuationsAsynchronously);
-        public TaskCompletionSource<SourceFile> FinalizedFrame { get; private set; } =
+        public TaskCompletionSource<string> DeletedFrame { get; } =
             new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        public Task<SourceFile> NextFinalizedFrame()
+        public Task<CatalogRecord> NextFrame()
         {
-            FinalizedFrame = new(TaskCreationOptions.RunContinuationsAsynchronously);
-            return FinalizedFrame.Task;
+            ImportedFrame = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            return ImportedFrame.Task;
         }
 
-        public Task ImportSourceFilesAsync(IReadOnlyList<SourceFile> files,
+        public IAsyncEnumerable<CatalogRecord> ReadDocumentsAsync(CancellationToken cancellationToken = default) =>
+            AsyncEnumerable.Empty<CatalogRecord>();
+
+        public Task ReplaceDocumentsAsync(IAsyncEnumerable<CatalogRecord> documents,
+            CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+        public Task UpsertAsync(ICatalogMediaToken token, CatalogRecord record, CancellationToken cancellationToken = default)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            LastToken = token;
+            ImportedFrame.TrySetResult(record);
+            return Task.CompletedTask;
+        }
+
+        public Task DeleteAsync(ICatalogMediaToken token, string sourceRecordId,
             CancellationToken cancellationToken = default)
         {
-            if (files.Count > 0)
-            {
-                ImportedFrame.TrySetResult(files[0]);
-                foreach (var file in files.Where(file => Path.GetExtension(file.Name) != ".tmp"))
-                {
-                    FinalizedFrame.TrySetResult(file);
-                }
-            }
-
-            return Task.CompletedTask;
-        }
-
-        public Task NotifyAsync(string message, CancellationToken cancellationToken = default)
-        {
-            Messages.Add(message);
+            DeletedFrame.TrySetResult(sourceRecordId);
             return Task.CompletedTask;
         }
     }
 
-    private sealed class CatalogStorage : IPluginDocumentService
-    {
-        public IPluginDocumentService? Current { get; set; }
-
-        private IPluginDocumentService Storage => Current ?? throw new InvalidOperationException("No catalog is open.");
-
-        public IPluginCollection OpenCollection(string name) => Storage.OpenCollection(name);
-
-        public IPluginTemporaryCollection CreateTemporaryCollection(string name) =>
-            Storage.CreateTemporaryCollection(name);
-    }
-
-    private sealed class FakeStorage : IPluginDocumentService
+    private sealed class FakeStorage : IPluginDatabaseService
     {
         private readonly Dictionary<string, FakeCollection> collections = new(StringComparer.Ordinal);
 

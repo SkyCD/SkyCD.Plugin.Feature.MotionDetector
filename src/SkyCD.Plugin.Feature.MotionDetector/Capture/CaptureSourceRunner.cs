@@ -1,3 +1,5 @@
+using SkyCD.SDK.Services;
+using SkyCD.SDK.Capabilities.Catalog;
 using System;
 using System.IO;
 using System.Security.Cryptography;
@@ -27,13 +29,12 @@ internal sealed class CaptureSourceRunner : IDisposable
     private static readonly TimeSpan MinimumSaveInterval = TimeSpan.FromMilliseconds(200);
     private static readonly TimeSpan ReconnectDelay = TimeSpan.FromSeconds(3);
     private static readonly TimeSpan LoopDelay = TimeSpan.FromSeconds(1);
-    private static readonly TimeSpan PauseCheckInterval = TimeSpan.FromMilliseconds(300);
 
     private readonly SourceConfiguration source;
     private readonly Func<SourceDetectorSettings> settings;
-    private readonly ISourceFactoryHostApi host;
+    private readonly ICatalogService catalog;
+    private readonly ICatalogMediaToken token;
     private readonly Action<string> report;
-    private readonly string? catalogParentId;
     private readonly (double Latitude, double Longitude)? coordinates;
     private readonly CaptureOutputSettings output;
     private readonly Action<string>? reportDiskFull;
@@ -50,16 +51,16 @@ internal sealed class CaptureSourceRunner : IDisposable
     private string? lastReported;
 
     public CaptureSourceRunner(SourceConfiguration source, Func<SourceDetectorSettings> settings,
-        ISourceFactoryHostApi host, Action<string> report, string? catalogParentId = null,
+        ICatalogService catalog, ICatalogMediaToken token, Action<string> report,
         (double Latitude, double Longitude)? coordinates = null, CaptureOutputSettings? output = null,
         Action<string>? reportDiskFull = null, CancellationToken catalogToken = default,
         ILogger? logger = null)
     {
         this.source = source;
         this.settings = settings;
-        this.host = host;
+        this.catalog = catalog;
+        this.token = token;
         this.report = report;
-        this.catalogParentId = catalogParentId;
         this.coordinates = coordinates;
         this.output = output ?? new CaptureOutputSettings();
         this.reportDiskFull = reportDiskFull;
@@ -88,7 +89,7 @@ internal sealed class CaptureSourceRunner : IDisposable
         {
             Directory.CreateDirectory(captureDirectory);
             CaptureRetention.EnsureRegularDirectory(captureDirectory);
-            watcher = new DestinationWatcher(source, host, Report, catalogParentId, coordinates, captureDirectory,
+            watcher = new DestinationWatcher(source, catalog, token, Report, coordinates, captureDirectory,
                 catalogToken, logger);
         }
         catch (Exception exception) when (exception is System.IO.IOException or UnauthorizedAccessException
@@ -142,18 +143,6 @@ internal sealed class CaptureSourceRunner : IDisposable
         using var detector = DetectorCatalog.Create(detectorId, current.Parameters);
         while (!cancellation.IsCancellationRequested)
         {
-            if (!host.IsCatalogOpen)
-            {
-                await DelayAsync(TimeSpan.FromSeconds(1)).ConfigureAwait(false);
-                continue;
-            }
-
-            if (IsPaused())
-            {
-                await DelayAsync(PauseCheckInterval).ConfigureAwait(false);
-                continue;
-            }
-
             if (!CaptureConnection.TryOpen(source, out var opened, out var error, cancellation.Token) || opened is null)
             {
                 Report(error ?? MotionDetectorKeys.Text.Get(MotionDetectorKeys.SourceOpenFailed));
@@ -166,8 +155,7 @@ internal sealed class CaptureSourceRunner : IDisposable
                 await ReadFramesAsync(opened, detector, frameCoordinates).ConfigureAwait(false);
             }
 
-            await DelayAsync(IsPaused() ? PauseCheckInterval
-                : source.KindId == CaptureSourceKinds.File ? LoopDelay : retryDelay)
+            await DelayAsync(source.KindId == CaptureSourceKinds.File ? LoopDelay : retryDelay)
                 .ConfigureAwait(false);
         }
     }
@@ -178,29 +166,21 @@ internal sealed class CaptureSourceRunner : IDisposable
         using var frame = new Mat();
         using var gray = new Mat();
         var lastWriteAttempt = DateTimeOffset.MinValue;
-        var nextPauseCheck = DateTimeOffset.MinValue;
         var interval = opened.FrameInterval;
         var videoInterval = interval > TimeSpan.FromMilliseconds(100) ? interval : TimeSpan.FromMilliseconds(100);
-        var sourceUrl = CaptureSourceKinds.IsUrl(source.KindId) ? source.Location : null;
+        var sourceUrl = CaptureSourceKinds.IsUrl(source.KindId) &&
+            Uri.TryCreate(source.Location, UriKind.Absolute, out var address)
+            ? address.GetComponents(UriComponents.SchemeAndServer | UriComponents.Path, UriFormat.UriEscaped)
+            : null;
         var clipStarted = DateTimeOffset.MinValue;
         var lastMotion = DateTimeOffset.MinValue;
         VideoClipWriter? clip = null;
         Size clipSize = default;
         try
         {
-            while (!cancellation.IsCancellationRequested && host.IsCatalogOpen)
+            while (!cancellation.IsCancellationRequested)
             {
                 var now = DateTimeOffset.UtcNow;
-                if (now >= nextPauseCheck)
-                {
-                    if (IsPaused())
-                    {
-                        return;
-                    }
-
-                    nextPauseCheck = now + PauseCheckInterval;
-                }
-
                 if (!opened.Read(frame, cancellation.Token) || frame.Empty())
                 {
                     Report(MotionDetectorKeys.Text.Get(MotionDetectorKeys.SourceStreamEnded));
@@ -252,7 +232,6 @@ internal sealed class CaptureSourceRunner : IDisposable
                                     clip = new VideoClipWriter(captureDirectory, captured, output, clipSize,
                                         1 / videoInterval.TotalSeconds, fileSourceId, sourceUrl, frameCoordinates);
                                     clipStarted = captured;
-                                    watcher?.EnqueueTemporary(clip.TemporaryPath);
                                 }
 
                                 clip.Write(frame);
@@ -266,8 +245,7 @@ internal sealed class CaptureSourceRunner : IDisposable
                                 }
                             }
                             else if (FrameWriter.TryWrite(frame, captureDirectory, captured, frameCoordinates, output.Format,
-                                         ReportDiskFull, fileSourceId, path => watcher?.EnqueueTemporary(path),
-                                         path => watcher?.EnqueueExpired(path), sourceUrl) is { } path)
+                                         ReportDiskFull, fileSourceId, null, null, sourceUrl) is { } path)
                             {
                                 Publish(path);
                             }
@@ -282,7 +260,6 @@ internal sealed class CaptureSourceRunner : IDisposable
                         if (clip is not null)
                         {
                             clip.Dispose();
-                            watcher?.EnqueueExpired(clip.TemporaryPath);
                         }
                         clip = null;
                         ReportOutputError(exception);
@@ -311,7 +288,6 @@ internal sealed class CaptureSourceRunner : IDisposable
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or OpenCVException)
             {
-                watcher?.EnqueueExpired(clip.TemporaryPath);
                 ReportOutputError(exception);
             }
         }
@@ -336,7 +312,7 @@ internal sealed class CaptureSourceRunner : IDisposable
             }
             else
             {
-                watcher?.EnqueueExpired(Path.ChangeExtension(path, ".tmp"));
+                watcher?.EnqueueExpired(path);
             }
         }
     }
@@ -351,7 +327,7 @@ internal sealed class CaptureSourceRunner : IDisposable
 
         if (logger?.IsEnabled(PluginLogLevel.Warning) == true)
         {
-            logger.Log(PluginLogLevel.Warning, $"Motion capture could not write output ({exception.GetType().Name}).");
+            logger.Log(PluginLogLevel.Warning, $"Motion capture could not write output ({exception?.GetType().Name ?? "unknown error"}).");
         }
 
         Report(exception is Mp4EncoderUnavailableException
@@ -371,10 +347,6 @@ internal sealed class CaptureSourceRunner : IDisposable
         Report(MotionDetectorKeys.Text.Format(MotionDetectorKeys.DiskFull, source.DestinationFolder));
         reportDiskFull?.Invoke(source.DestinationFolder);
     }
-
-    private bool IsPaused() =>
-        host is ICaptureFolderPauseState pauseState &&
-        pauseState.IsCapturePaused(source.SourceId, source.CatalogFolder, catalogParentId);
 
     private async Task DelayAsync(TimeSpan delay)
     {

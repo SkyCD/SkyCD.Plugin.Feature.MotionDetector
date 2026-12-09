@@ -29,14 +29,13 @@ namespace SkyCD.Plugin.Feature.MotionDetector;
 
 /// <summary>
 /// Contributes motion-detector capture sources to Add To List, runs one bounded capture loop per configured
-/// source, and stores sources plus detector settings in the open catalog through plugin storage.
+/// source folder, and stores each configured source in the catalog.
 /// </summary>
-public sealed class MotionDetectorPlugin(ITranslationProvider? translations = null,
+public sealed partial class MotionDetectorPlugin(ICatalogService? catalog = null, ITranslationProvider? translations = null,
     IHostDialogService? dialogApi = null, ILogger? logger = null,
-    [CatalogStorage] IPluginDocumentService? storage = null) : IPluginCapability, IActivatablePluginCapability,
-    ISourceFactoryPluginCapability, ISourceFactoryHostConsumer,
-    IPluginConfigurationCapability, ILocalizationPluginCapability, ICatalogLifecyclePluginCapability,
-    ILiveCapturePreview, ICaptureUrlExamples, ICaptureCatalogPlacement,
+    IPluginDatabaseService? storage = null) : ILiveSource, IHasSecretProperties,
+    IPluginConfigurationCapability, ILocalizationPluginCapability,
+    ILiveCapturePreview, ICaptureUrlExamples,
     ITranslationRegistryConsumer
 {
     private readonly ITranslationProvider text = translations ?? new ScopedTranslationProvider(MotionDetectorKeys.Text);
@@ -44,20 +43,8 @@ public sealed class MotionDetectorPlugin(ITranslationProvider? translations = nu
     private const string ProviderIdentifier = "motion-detector";
 
     private readonly object gate = new();
-    private readonly SemaphoreSlim syncGate = new(1, 1);
-    private readonly List<SourceConfiguration> sources = [];
-    private readonly Dictionary<string, CaptureSourceRunner> runners = new(StringComparer.Ordinal);
-    private SourceDetectorSettings settings = PluginStateStore.DefaultSettings();
-    private CaptureOutputSettings outputSettings = new();
-    private ISourceFactoryHostApi? captureHost;
+    private readonly Dictionary<ICatalogMediaToken, CaptureSourceRunner> runners = new(ReferenceEqualityComparer.Instance);
     private int diskFullDialogOpen;
-    private bool activated;
-    private bool suspended;
-    private bool loaded;
-    private CancellationTokenSource catalogLifetime = new();
-
-    /// <inheritdoc />
-    public event EventHandler? SourcesChanged;
 
     /// <inheritdoc />
     public string ProviderId => ProviderIdentifier;
@@ -94,79 +81,7 @@ public sealed class MotionDetectorPlugin(ITranslationProvider? translations = nu
         [.. await PublicWebcamDirectory.LoadAsync().ConfigureAwait(false), .. CaptureUrlExamples];
 
     /// <summary>Gets whether sources and settings can be persisted into a currently open catalog.</summary>
-    public bool IsCatalogAvailable
-    {
-        get
-        {
-            var host = captureHost;
-            return !Volatile.Read(ref suspended) && host is { IsCatalogOpen: true } && storage is not null;
-        }
-    }
-
-    /// <inheritdoc />
-    public void InitializeSourceFactoryHost(ISourceFactoryHostApi host)
-    {
-        ArgumentNullException.ThrowIfNull(host);
-        captureHost = host;
-    }
-
-    /// <inheritdoc />
-    public async Task ActivateAsync(CancellationToken cancellationToken = default)
-    {
-        lock (gate)
-        {
-            if (activated)
-            {
-                return;
-            }
-
-            activated = true;
-        }
-
-        await SyncRuntimeAsync().ConfigureAwait(false);
-        logger?.Log(PluginLogLevel.Information, "Motion detection activated.");
-    }
-
-    /// <inheritdoc />
-    public async Task DeactivateAsync(CancellationToken cancellationToken = default)
-    {
-        lock (gate)
-        {
-            activated = false;
-        }
-
-        await StopAllAsync().ConfigureAwait(false);
-        logger?.Log(PluginLogLevel.Information, "Motion detection stopped.");
-    }
-
-    /// <inheritdoc />
-    public void OnCatalogLifecycle(CatalogLifecycle lifecycle, string? catalogPath)
-    {
-        if (lifecycle is not (CatalogLifecycle.Closed or CatalogLifecycle.Opened))
-        {
-            return;
-        }
-
-        lock (gate)
-        {
-            // Cancel queued imports immediately while the old capture loops wind down asynchronously.
-            catalogLifetime.Cancel();
-            catalogLifetime.Dispose();
-            catalogLifetime = new CancellationTokenSource();
-            Volatile.Write(ref suspended, lifecycle == CatalogLifecycle.Closed);
-            sources.Clear();
-            settings = PluginStateStore.DefaultSettings();
-            outputSettings = new CaptureOutputSettings();
-            loaded = false;
-            if (IsCatalogAvailable)
-            {
-                TryLoadState();
-            }
-        }
-
-        _ = lifecycle == CatalogLifecycle.Closed ? StopAllAsync() : RestartRunnersAsync();
-        SourcesChanged?.Invoke(this, EventArgs.Empty);
-    }
+    public bool IsCatalogAvailable => catalog?.OpenedCatalogPath is not null;
 
     /// <inheritdoc />
     public IReadOnlyList<SourceKind> GetSourceKinds() =>
@@ -261,149 +176,25 @@ public sealed class MotionDetectorPlugin(ITranslationProvider? translations = nu
         CapturePreviewer.StreamAsync(source, GetDetectorSettings(), publish, cancellationToken);
 
     /// <inheritdoc />
-    public IReadOnlyList<SourceConfiguration> GetSources()
-    {
-        lock (gate)
-        {
-            return sources.ToArray();
-        }
-    }
-
-    /// <inheritdoc />
-    public Task<SourceConfiguration> AddSourceAsync(SourceDraft draft,
-        CancellationToken cancellationToken = default) => AddSourceAsync(draft, null, cancellationToken);
-
-    public async Task<SourceConfiguration> AddSourceAsync(SourceDraft draft, string? catalogParentId,
-        CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(draft);
-        CancellationToken catalogToken;
-        lock (gate)
-        {
-            RequireOpenCatalog();
-            catalogToken = catalogLifetime.Token;
-        }
-        var label = string.IsNullOrWhiteSpace(draft.Label) ? draft.KindId : draft.Label.Trim();
-        var configuration = new SourceConfiguration(
-            Guid.NewGuid().ToString("N"),
-            draft.KindId,
-            draft.Location.Trim(),
-            Path.GetFullPath(draft.DestinationFolder),
-            string.IsNullOrWhiteSpace(draft.CatalogFolder) ? "Motion" : draft.CatalogFolder.Trim(),
-            label);
-
-        try
-        {
-            Directory.CreateDirectory(configuration.DestinationFolder);
-            var coordinates = CaptureSourceKinds.IsUrl(configuration.KindId)
-                ? await PublicWebcamDirectory.FindCoordinatesAsync(configuration.Location).ConfigureAwait(false)
-                : null;
-            cancellationToken.ThrowIfCancellationRequested();
-            lock (gate)
-            {
-                catalogToken.ThrowIfCancellationRequested();
-                RequireOpenCatalog();
-                RequireStore().SaveSource(configuration, catalogParentId, coordinates);
-                sources.Add(configuration);
-            }
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException
-                                              or ArgumentException or NotSupportedException)
-        {
-            throw new MotionDetectorSourceException(label);
-        }
-
-        await SyncRuntimeAsync().ConfigureAwait(false);
-        SourcesChanged?.Invoke(this, EventArgs.Empty);
-        Report(text.Format(MotionDetectorKeys.SourceAdded, label));
-        return configuration;
-    }
-
-    /// <inheritdoc />
-    public async Task RemoveSourceAsync(string sourceId, CancellationToken cancellationToken = default)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(sourceId);
-        cancellationToken.ThrowIfCancellationRequested();
-        CaptureSourceRunner? runner = null;
-        SourceConfiguration? removed = null;
-        lock (gate)
-        {
-            RequireOpenCatalog();
-            RequireStore().DeleteSource(sourceId);
-            if (runners.Remove(sourceId, out var existing))
-            {
-                runner = existing;
-            }
-
-            removed = sources.FirstOrDefault(source => source.SourceId == sourceId);
-            sources.RemoveAll(source => source.SourceId == sourceId);
-        }
-
-        if (runner is not null)
-        {
-            await runner.StopAsync().ConfigureAwait(false);
-            runner.Dispose();
-        }
-
-        SourcesChanged?.Invoke(this, EventArgs.Empty);
-        if (removed is not null)
-        {
-            Report(text.Format(MotionDetectorKeys.SourceRemoved, removed.Label));
-        }
-    }
-
-    /// <inheritdoc />
     public IReadOnlyList<SourceDetectorDescriptor> GetDetectors() => DetectorCatalog.Describe();
 
-    /// <inheritdoc />
-    public SourceDetectorSettings GetDetectorSettings()
-    {
-        lock (gate)
-        {
-            return settings;
-        }
-    }
+    public SourceDetectorSettings GetDetectorSettings() =>
+        storage is null ? PluginStateStore.DefaultSettings() : new PluginStateStore(storage).LoadSettings();
 
-    /// <inheritdoc />
-    public CaptureOutputSettings GetOutputSettings()
-    {
-        lock (gate)
-        {
-            return outputSettings;
-        }
-    }
+    public CaptureOutputSettings GetOutputSettings() =>
+        storage is null ? new CaptureOutputSettings() : new PluginStateStore(storage).LoadOutputSettings();
 
-    public Task SaveDetectorSettingsAsync(SourceDetectorSettings updated,
-        CancellationToken cancellationToken = default) =>
-        SaveCaptureSettingsAsync(updated, GetOutputSettings(), cancellationToken);
-
-    public async Task SaveCaptureSettingsAsync(SourceDetectorSettings updated, CaptureOutputSettings output,
+    public Task SaveCaptureSettingsAsync(SourceDetectorSettings updated, CaptureOutputSettings output,
         CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(updated);
         cancellationToken.ThrowIfCancellationRequested();
-        var detectorId = updated.DetectorId ?? DetectorCatalog.FrameDifference;
-        var normalized = new SourceDetectorSettings(
-            detectorId,
-            DetectorCatalog.Normalize(detectorId, updated.Parameters));
-        try
-        {
-            lock (gate)
-            {
-                RequireOpenCatalog();
-                RequireStore().SaveSettings(normalized, output);
-                settings = normalized;
-                outputSettings = output;
-            }
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException
-                                              or ArgumentException or NotSupportedException)
+        if (storage is null)
         {
             throw new MotionDetectorSettingsException();
         }
 
-        await RestartRunnersAsync().ConfigureAwait(false);
-        Report(Get(MotionDetectorKeys.Saved));
+        new PluginStateStore(storage).SaveSettings(updated, output);
+        return Task.CompletedTask;
     }
 
     /// <inheritdoc />
@@ -450,252 +241,7 @@ public sealed class MotionDetectorPlugin(ITranslationProvider? translations = nu
     /// <inheritdoc />
     public IReadOnlyDictionary<string, string> GetTranslations() => Catalogs.GetTranslations();
 
-    private PluginStateStore RequireStore() =>
-        storage is not null
-            ? new PluginStateStore(storage)
-            : throw new MotionDetectorSettingsException();
-
-    private void RequireOpenCatalog()
-    {
-        if (!IsCatalogAvailable)
-        {
-            throw new MotionDetectorSettingsException();
-        }
-    }
-
-    private async Task SyncRuntimeAsync()
-    {
-        await syncGate.WaitAsync().ConfigureAwait(false);
-        try
-        {
-            if (!Volatile.Read(ref activated) || !IsCatalogAvailable)
-            {
-                await StopRunnersLockedAsync(keep: []).ConfigureAwait(false);
-                return;
-            }
-
-            List<CaptureSourceRunner> stops = [];
-            List<(CaptureSourceRunner Runner, SourceConfiguration Source, string? Parent,
-                (double Latitude, double Longitude)? Coordinates)> starts = [];
-            CancellationToken catalogToken;
-            lock (gate)
-            {
-                if (!IsCatalogAvailable || !TryLoadState())
-                {
-                    return;
-                }
-
-                catalogToken = catalogLifetime.Token;
-                foreach (var (sourceId, runner) in runners.ToArray())
-                {
-                    if (sources.All(source => source.SourceId != sourceId))
-                    {
-                        runners.Remove(sourceId);
-                        stops.Add(runner);
-                    }
-                }
-
-                foreach (var source in sources)
-                {
-                    if (runners.ContainsKey(source.SourceId))
-                    {
-                        continue;
-                    }
-
-                    var parent = RequireStore().GetSourceParent(source.SourceId);
-                    var coordinates = RequireStore().GetSourceCoordinates(source.SourceId);
-                    var runner = new CaptureSourceRunner(source, GetDetectorSettings, RequireHost(), Report,
-                        parent, coordinates, GetOutputSettings(),
-                        destination => _ = ShowDiskFullAsync(destination), catalogToken, logger);
-                    runners[source.SourceId] = runner;
-                    starts.Add((runner, source, parent, coordinates));
-                }
-            }
-
-            foreach (var runner in stops)
-            {
-                await runner.StopAsync().ConfigureAwait(false);
-                runner.Dispose();
-            }
-
-            foreach (var (runner, source, parent, coordinates) in starts)
-            {
-                if (catalogToken.IsCancellationRequested)
-                {
-                    break;
-                }
-
-                if (captureHost is ISourceFactoryFolderHost folders)
-                {
-                    await folders.SetSourceFolderConfigurationAsync(source, parent,
-                        BuildSourceFolderConfiguration(source, coordinates)).ConfigureAwait(false);
-                }
-                lock (gate)
-                {
-                    if (runners.TryGetValue(source.SourceId, out var current) && current == runner)
-                    {
-                        runner.Start();
-                    }
-                }
-            }
-        }
-        finally
-        {
-            syncGate.Release();
-        }
-    }
-
-    private Dictionary<string, string> BuildSourceFolderConfiguration(SourceConfiguration source,
-        (double Latitude, double Longitude)? coordinates)
-    {
-        var detector = GetDetectorSettings();
-        var output = GetOutputSettings();
-        static string Localized(string key) => ISourceFactoryFolderHost.LocalizationValuePrefix + key;
-        var sourceKindKey = source.KindId switch
-        {
-            CaptureSourceKinds.Device => MotionDetectorKeys.SourceKindDevice,
-            CaptureSourceKinds.File => MotionDetectorKeys.SourceKindFile,
-            CaptureSourceKinds.JpegUrl => MotionDetectorKeys.SourceKindJpegUrl,
-            CaptureSourceKinds.MjpegUrl => MotionDetectorKeys.SourceKindMjpegUrl,
-            CaptureSourceKinds.MmsStream => MotionDetectorKeys.SourceKindMmsStream,
-            _ => MotionDetectorKeys.SourceKindUrl
-        };
-        var values = new Dictionary<string, string>
-        {
-            [MotionDetectorKeys.FolderProvider] = Localized(MotionDetectorKeys.ProviderName),
-            [UiKeys.NameLabel] = source.CatalogFolder,
-            [MotionDetectorKeys.FolderLabel] = source.Label,
-            [MotionDetectorKeys.FolderSourceType] = Localized(sourceKindKey),
-            [UiKeys.Location] = source.Location,
-            [MotionDetectorKeys.FolderDestination] = source.DestinationFolder,
-            [MotionDetectorKeys.DetectorLabel] = Localized(MotionDetectorKeys.DetectorName(detector.DetectorId ?? DetectorCatalog.FrameDifference)),
-            [MotionDetectorKeys.OutputType] = Localized(output.IsVideo ? MotionDetectorKeys.OutputVideo : MotionDetectorKeys.OutputImage),
-            [MotionDetectorKeys.OutputFormat] = output.Format.ToString(),
-            [MotionDetectorKeys.OutputRegions] = Localized(output.IncludeRegions ? UiKeys.Yes : UiKeys.No),
-            [MotionDetectorKeys.RetentionGigabytes] = output.RetentionGigabytes.ToString(CultureInfo.InvariantCulture)
-        };
-        foreach (var (key, value) in detector.Parameters)
-        {
-            values[MotionDetectorKeys.ParameterName(key)] = value.ToString("R", CultureInfo.InvariantCulture);
-        }
-        if (coordinates is { } location)
-        {
-            values[MotionDetectorKeys.FolderLatitude] = location.Latitude.ToString("R", CultureInfo.InvariantCulture);
-            values[MotionDetectorKeys.FolderLongitude] = location.Longitude.ToString("R", CultureInfo.InvariantCulture);
-        }
-        return values;
-    }
-
-    private async Task StopAllAsync()
-    {
-        await syncGate.WaitAsync().ConfigureAwait(false);
-        try
-        {
-            await StopRunnersLockedAsync(keep: []).ConfigureAwait(false);
-        }
-        finally
-        {
-            syncGate.Release();
-        }
-    }
-
-    private async Task RestartRunnersAsync()
-    {
-        await syncGate.WaitAsync().ConfigureAwait(false);
-        try
-        {
-            await StopRunnersLockedAsync(keep: []).ConfigureAwait(false);
-        }
-        finally
-        {
-            syncGate.Release();
-        }
-
-        await SyncRuntimeAsync().ConfigureAwait(false);
-    }
-
-    private async Task StopRunnersLockedAsync(IReadOnlyCollection<string> keep)
-    {
-        List<CaptureSourceRunner> stops = [];
-        lock (gate)
-        {
-            foreach (var (sourceId, runner) in runners.ToArray())
-            {
-                if (keep.Contains(sourceId))
-                {
-                    continue;
-                }
-
-                runners.Remove(sourceId);
-                stops.Add(runner);
-            }
-        }
-
-        foreach (var runner in stops)
-        {
-            await runner.StopAsync().ConfigureAwait(false);
-            runner.Dispose();
-        }
-    }
-
-    private bool TryLoadState()
-    {
-        if (loaded)
-        {
-            return true;
-        }
-
-        if (storage is null)
-        {
-            return false;
-        }
-
-        try
-        {
-            var store = new PluginStateStore(storage);
-            var loadedSources = store.LoadSources();
-            var loadedSettings = store.LoadSettings();
-            var loadedOutput = store.LoadOutputSettings();
-            sources.Clear();
-            sources.AddRange(loadedSources);
-            settings = loadedSettings;
-            outputSettings = loadedOutput;
-            loaded = true;
-
-            return true;
-        }
-        catch (InvalidOperationException)
-        {
-            // Storage is catalog-scoped; a closed catalog is a pause, not an error.
-            return false;
-        }
-        catch (Exception exception)
-        {
-            if (logger?.IsEnabled(PluginLogLevel.Warning) == true)
-            {
-                logger.Log(PluginLogLevel.Warning, $"Motion detector state could not load ({exception.GetType().Name}).");
-            }
-
-            Report(exception.Message);
-            return false;
-        }
-    }
-
-    private ISourceFactoryHostApi RequireHost() =>
-        captureHost ?? throw new MotionDetectorSettingsException();
-
-    private void Report(string message)
-    {
-        var host = captureHost;
-        if (host is null)
-        {
-            return;
-        }
-
-        _ = host.NotifyAsync(message).ContinueWith(
-            static task => _ = task.Exception, CancellationToken.None,
-            TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
-    }
+    private void Report(string message) => logger?.Log(PluginLogLevel.Information, message);
 
     private string Get(string key) => text.Get(key);
 }
