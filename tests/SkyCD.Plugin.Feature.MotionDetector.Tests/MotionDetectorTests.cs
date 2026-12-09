@@ -343,8 +343,7 @@ public sealed class MotionDetectorTests
         using var workspace = new TestWorkspace();
         var storage = new FakeStorage();
         var host = new FakeHost { IsCatalogOpen = true };
-        var plugin = new MotionDetectorPlugin();
-        plugin.InitializeStorage(storage);
+        var plugin = new MotionDetectorPlugin(storage: storage);
         plugin.InitializeSourceFactoryHost(host);
 
         var destination = workspace.Root;
@@ -392,8 +391,7 @@ public sealed class MotionDetectorTests
         store.SaveSettings(detector, output);
         store.SaveSource(source);
         var host = new FakeHost { IsCatalogOpen = true };
-        var plugin = new MotionDetectorPlugin();
-        plugin.InitializeStorage(storage);
+        var plugin = new MotionDetectorPlugin(storage: storage);
         plugin.InitializeSourceFactoryHost(host);
 
         try
@@ -474,8 +472,7 @@ public sealed class MotionDetectorTests
     public async Task Probe_RequiresAnOpenCatalogAndAQualifiedDestination()
     {
         using var workspace = new TestWorkspace();
-        var plugin = new MotionDetectorPlugin();
-        plugin.InitializeStorage(new FakeStorage());
+        var plugin = new MotionDetectorPlugin(storage: new FakeStorage());
         plugin.InitializeSourceFactoryHost(new FakeHost { IsCatalogOpen = false });
 
         var configuration = Source("source-1");
@@ -781,8 +778,7 @@ public sealed class MotionDetectorTests
     public async Task OptionsSave_PersistsTheSelectedDetectorAndItsDraftParameters()
     {
         var storage = new FakeStorage();
-        var plugin = new MotionDetectorPlugin();
-        plugin.InitializeStorage(storage);
+        var plugin = new MotionDetectorPlugin(storage: storage);
         plugin.InitializeSourceFactoryHost(new FakeHost { IsCatalogOpen = true });
         var model = new MotionDetectorOptionsViewModel(plugin);
         var selected = model.Detectors.Single(choice => choice.Id == DetectorCatalog.BlobTracking);

@@ -30,8 +30,10 @@ namespace SkyCD.Plugin.Feature.MotionDetector;
 /// Contributes motion-detector capture sources to Add To List, runs one bounded capture loop per configured
 /// source, and stores sources plus detector settings in the open catalog through plugin storage.
 /// </summary>
-public sealed class MotionDetectorPlugin(ITranslationProvider? translations = null, IHostDialogService? dialogApi = null, ILogger? logger = null) : IPluginCapability, IActivatablePluginCapability,
-    ISourceFactoryPluginCapability, ISourceFactoryHostConsumer, IPluginStorageConsumer,
+public sealed class MotionDetectorPlugin(ITranslationProvider? translations = null,
+    IHostDialogService? dialogApi = null, ILogger? logger = null,
+    [CatalogStorage] IPluginDataStorage? storage = null) : IPluginCapability, IActivatablePluginCapability,
+    ISourceFactoryPluginCapability, ISourceFactoryHostConsumer,
     IPluginConfigurationCapability, ILocalizationPluginCapability, ICatalogLifecyclePluginCapability,
     ILiveCapturePreview, ICaptureUrlExamples, ICaptureCatalogPlacement,
     ITranslationRegistryConsumer
@@ -46,7 +48,6 @@ public sealed class MotionDetectorPlugin(ITranslationProvider? translations = nu
     private readonly Dictionary<string, CaptureSourceRunner> runners = new(StringComparer.Ordinal);
     private SourceDetectorSettings settings = PluginStateStore.DefaultSettings();
     private CaptureOutputSettings outputSettings = new();
-    private IPluginDataStorage? storage;
     private ISourceFactoryHostApi? captureHost;
     private int diskFullDialogOpen;
     private bool activated;
@@ -99,13 +100,6 @@ public sealed class MotionDetectorPlugin(ITranslationProvider? translations = nu
             var host = captureHost;
             return !Volatile.Read(ref suspended) && host is { IsCatalogOpen: true } && storage is not null;
         }
-    }
-
-    /// <inheritdoc />
-    public void InitializeStorage(IPluginDataStorage pluginStorage)
-    {
-        ArgumentNullException.ThrowIfNull(pluginStorage);
-        storage = pluginStorage;
     }
 
     /// <inheritdoc />
