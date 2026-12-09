@@ -10,7 +10,6 @@ using System.Threading.Channels;
 using System.Threading.Tasks;
 using SkyCD.Plugin.Feature.MotionDetector.Models;
 using SkyCD.SDK.Capabilities.Menu;
-using SkyCD.UI.Capture;
 using SkyCD.UI.Localization;
 
 using SkyCD.SDK.Capabilities.Logging;

@@ -23,7 +23,6 @@ using SkyCD.SDK.Capabilities.Configuration;
 using SkyCD.SDK.Capabilities.Menu;
 using SkyCD.SDK.Capabilities.Storage;
 using SkyCD.TestSupport;
-using SkyCD.UI.Capture;
 using Xunit;
 using SkyCD.SDK.Services;
 
