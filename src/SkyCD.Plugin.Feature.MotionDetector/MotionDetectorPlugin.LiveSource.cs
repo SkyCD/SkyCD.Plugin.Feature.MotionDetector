@@ -6,6 +6,10 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Controls;
+using Avalonia.Controls.Templates;
+using Avalonia.Data;
+using Avalonia.Layout;
+using Avalonia.Threading;
 using Avalonia.Automation;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform.Storage;
@@ -50,15 +54,50 @@ public sealed partial class MotionDetectorPlugin
         AutomationProperties.SetName(kind, LocalizationService.Current.Get(UiKeys.CaptureSourceType));
         var devices = new ComboBox { Classes = { "source-field" } };
         var location = new TextBox { Classes = { "source-field" } };
+        var examples = StreamExamples.Urls;
+        var streamLocation = new AutoCompleteBox
+        {
+            Classes = { "source-field" },
+            ItemsSource = examples,
+            ValueMemberBinding = new Binding(nameof(CaptureUrlOption.Url)),
+            ItemTemplate = new FuncDataTemplate<CaptureUrlOption>((option, _) => new TextBlock { Text = option?.Label }),
+            ItemFilter = (search, item) => item is CaptureUrlOption option &&
+                (option.Label.Contains(search ?? string.Empty, StringComparison.OrdinalIgnoreCase) ||
+                 option.Url.Contains(search ?? string.Empty, StringComparison.OrdinalIgnoreCase)),
+            FilterMode = AutoCompleteFilterMode.Custom,
+            MinimumPrefixLength = 0,
+        };
+        var showExamples = new Button { Content = "▾", Classes = { "icon-action", "source-field" } };
+        AutomationProperties.SetName(showExamples, LocalizationService.Current.Get(UiKeys.CaptureUrlExamples));
+        var streamField = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
+        Grid.SetColumn(showExamples, 1);
+        streamField.Children.Add(streamLocation);
+        streamField.Children.Add(showExamples);
+        showExamples.Click += (_, _) =>
+        {
+            streamLocation.Focus();
+            streamLocation.IsDropDownOpen = false;
+            streamLocation.FilterMode = AutoCompleteFilterMode.None;
+            streamLocation.IsDropDownOpen = true;
+        };
+        streamLocation.DropDownClosed += (_, _) => streamLocation.FilterMode = AutoCompleteFilterMode.Custom;
+        var cameraDirectoryAttribution = new TextBlock
+        {
+            Classes = { "caption" },
+            Text = "Statens vegvesen (NLOD)",
+            IsVisible = false,
+        };
         var browse = new Button
         {
             Content = LocalizationService.Current.Get(UiKeys.BrowseSourcePath),
             Classes = { "text-action" },
+            HorizontalAlignment = HorizontalAlignment.Left,
         };
         var preview = new Button
         {
             Content = LocalizationService.Current.Get(UiKeys.CapturePreview),
             Classes = { "text-action" },
+            HorizontalAlignment = HorizontalAlignment.Left,
         };
         var image = new Image();
         var status = new TextBlock { TextWrapping = Avalonia.Media.TextWrapping.Wrap };
@@ -67,7 +106,9 @@ public sealed partial class MotionDetectorPlugin
         SourceKind SelectedKind() => kinds[Math.Max(0, kind.SelectedIndex)];
         string? SelectedEndpoint(SourceKind selected) => selected.UseDevicePicker
             ? (devices.SelectedIndex >= 0 ? cameras[devices.SelectedIndex].Id : null)
-            : location.Text?.Trim();
+            : (selected.UseFilePicker ? location.Text : streamLocation.Text)?.Trim();
+
+        var directoryAvailable = false;
 
         void UpdateLocation()
         {
@@ -82,7 +123,11 @@ public sealed partial class MotionDetectorPlugin
             AutomationProperties.SetName(location, selected.LocationLabel);
             AutomationProperties.SetName(devices, selected.LocationLabel);
             location.PlaceholderText = selected.LocationLabel;
-            location.IsVisible = !selected.UseDevicePicker;
+            location.IsVisible = selected.UseFilePicker;
+            AutomationProperties.SetName(streamLocation, selected.LocationLabel);
+            streamLocation.PlaceholderText = selected.LocationLabel;
+            streamField.IsVisible = CaptureSourceKinds.IsUrl(selected.Id);
+            cameraDirectoryAttribution.IsVisible = streamField.IsVisible && directoryAvailable;
             devices.IsVisible = selected.UseDevicePicker;
             browse.IsVisible = selected.UseFilePicker;
         }
@@ -91,9 +136,34 @@ public sealed partial class MotionDetectorPlugin
         UpdateLocation();
         var fields = new StackPanel
         {
-            Children = { kind, devices, location, browse, preview, status, image },
+            Children = { kind, devices, location, browse, streamField, cameraDirectoryAttribution, preview, status, image },
         };
         fields.Bind(StackPanel.SpacingProperty, fields.GetResourceObservable("SkySpaceSm"));
+        image.Bind(Layoutable.MaxHeightProperty, fields.GetResourceObservable("SkyCapturePreviewHeight"));
+        var loadingDirectory = false;
+        streamLocation.DropDownOpening += async (_, _) =>
+        {
+            if (loadingDirectory || directoryAvailable)
+            {
+                return;
+            }
+
+            loadingDirectory = true;
+            try
+            {
+                var directory = await PublicWebcamDirectory.LoadAsync();
+                if (!lifetime.IsCancellationRequested && directory.Count > 0)
+                {
+                    streamLocation.ItemsSource = directory.Concat(examples).ToArray();
+                    directoryAvailable = true;
+                    cameraDirectoryAttribution.IsVisible = streamField.IsVisible;
+                }
+            }
+            finally
+            {
+                loadingDirectory = false;
+            }
+        };
         browse.Click += async (_, _) =>
         {
             if (TopLevel.GetTopLevel(fields)?.StorageProvider is not { CanOpen: true } picker)
@@ -107,8 +177,21 @@ public sealed partial class MotionDetectorPlugin
                 location.Text = path;
             }
         };
+        CancellationTokenSource? activePreview = null;
+        Task? previewCompletion = null;
+        void StopPreview() => activePreview?.Cancel();
+        kind.SelectionChanged += (_, _) => StopPreview();
+        devices.SelectionChanged += (_, _) => StopPreview();
+        location.TextChanged += (_, _) => StopPreview();
+        streamLocation.TextChanged += (_, _) => StopPreview();
         preview.Click += async (_, _) =>
         {
+            if (activePreview is not null)
+            {
+                StopPreview();
+                return;
+            }
+
             var selected = SelectedKind();
             if (SelectedEndpoint(selected) is not { Length: > 0 } endpoint)
             {
@@ -116,29 +199,52 @@ public sealed partial class MotionDetectorPlugin
                 return;
             }
 
-            preview.IsEnabled = false;
-            var previewToken = lifetime.Token;
+            using var running = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
+            var token = running.Token;
+            activePreview = running;
+            preview.Content = Get(MotionDetectorKeys.StopPreview);
+            var input = new SourceConfiguration(string.Empty, selected.Id, endpoint, string.Empty, string.Empty, string.Empty);
             try
             {
-                var input = new SourceConfiguration(string.Empty, selected.Id, endpoint, string.Empty, string.Empty, string.Empty);
-                var result = await CapturePreviewAsync(input, previewToken);
-                if (!previewToken.IsCancellationRequested)
+                previewCompletion = CapturePreviewer.StreamAsync(input, GetDetectorSettings(), async result =>
                 {
-                    (image.Source as IDisposable)?.Dispose();
-                    image.Source = result.Image is { } bytes ? new Bitmap(new MemoryStream(bytes, writable: false)) : null;
-                    status.Text = result.Message;
-                }
+                    await Dispatcher.UIThread.InvokeAsync(() =>
+                    {
+                        if (token.IsCancellationRequested)
+                        {
+                            return;
+                        }
+
+                        (image.Source as IDisposable)?.Dispose();
+                        using var frame = result.Image is { } bytes ? new MemoryStream(bytes, writable: false) : null;
+                        image.Source = frame is null ? null : new Bitmap(frame);
+                        status.Text = result.Message;
+                    });
+                }, token);
+                await previewCompletion;
             }
-            catch (OperationCanceledException) when (previewToken.IsCancellationRequested)
+            catch (OperationCanceledException) when (token.IsCancellationRequested)
             {
+            }
+            catch (Exception)
+            {
+                if (!token.IsCancellationRequested)
+                {
+                    status.Text = Get(MotionDetectorKeys.PreviewFailed);
+                }
             }
             finally
             {
-                preview.IsEnabled = true;
+                activePreview = null;
+                previewCompletion = null;
+                if (!lifetime.IsCancellationRequested)
+                {
+                    preview.Content = LocalizationService.Current.Get(UiKeys.CapturePreview);
+                }
             }
         };
 
-        return Task.FromResult<PluginConfigurationPage?>(new(() => fields, token =>
+        return Task.FromResult<PluginConfigurationPage?>(new(() => fields, async token =>
         {
             token.ThrowIfCancellationRequested();
             var selected = SelectedKind();
@@ -147,7 +253,20 @@ public sealed partial class MotionDetectorPlugin
                 selected.UseFilePicker && !File.Exists(endpoint) ||
                 CaptureSourceKinds.IsUrl(selected.Id) && !Uri.TryCreate(endpoint, UriKind.Absolute, out _))
             {
-                return Task.FromResult(new PluginConfigurationResult { Success = false, Error = selected.LocationLabel });
+                return new PluginConfigurationResult { Success = false, Error = selected.LocationLabel };
+            }
+
+            if (previewCompletion is { } previewTask)
+            {
+                StopPreview();
+                try
+                {
+                    await previewTask.WaitAsync(token);
+                }
+                catch (Exception) when (!token.IsCancellationRequested)
+                {
+                    // The preview owns its error feedback. A valid capture can still be configured.
+                }
             }
 
             var protectEndpoint = CaptureSourceKinds.IsUrl(selected.Id) &&
@@ -155,7 +274,7 @@ public sealed partial class MotionDetectorPlugin
                 (address.UserInfo.Length > 0 || address.Query.Length > 0 || address.Fragment.Length > 0);
             var settings = new CaptureFolderSettings(selected.Id, protectEndpoint ? null : endpoint,
                 GetDetectorSettings(), GetOutputSettings());
-            return Task.FromResult(new PluginConfigurationResult
+            return new PluginConfigurationResult
             {
                 Success = true,
                 Settings = new Dictionary<string, string?>
@@ -163,7 +282,7 @@ public sealed partial class MotionDetectorPlugin
                     [SourceSettings] = JsonSerializer.Serialize(settings),
                     [ProtectedEndpoint] = protectEndpoint ? endpoint : null,
                 },
-            });
+            };
         }, () =>
         {
             lifetime.Cancel();

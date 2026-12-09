@@ -76,6 +76,8 @@ dialog:
     device: "Camera"
     url: "Stream URL"
   capture:
+    preview:
+      stop: "Stop preview"
     suspended: "Capture is paused until a catalog is open."
 common:
   save: "Save"

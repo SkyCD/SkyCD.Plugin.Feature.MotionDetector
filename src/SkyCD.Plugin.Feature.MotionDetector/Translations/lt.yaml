@@ -76,6 +76,8 @@ dialog:
     device: "Kamera"
     url: "Srauto URL"
   capture:
+    preview:
+      stop: "Sustabdyti peržiūrą"
     suspended: "Įrašymas pristabdytas, kol nebus atvertas katalogas."
 common:
   save: "Išsaugoti"

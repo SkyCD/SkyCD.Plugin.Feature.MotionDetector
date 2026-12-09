@@ -7,7 +7,7 @@ using System.Net.Http;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
-using SkyCD.UI.Capture;
+using SkyCD.Plugin.Feature.MotionDetector.Models;
 
 namespace SkyCD.Plugin.Feature.MotionDetector.Capture;
 

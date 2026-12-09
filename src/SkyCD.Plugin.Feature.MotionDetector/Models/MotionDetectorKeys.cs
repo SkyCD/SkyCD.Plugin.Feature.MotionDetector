@@ -67,6 +67,7 @@ public static class MotionDetectorKeys
     public const string HlsTestVideo = "window.general.hls_test_video";
     public const string Mp4EncoderUnavailable = "message.general.mp4_encoder_unavailable";
     public const string ImportFailed = "message.general.import_failed";
+    public const string StopPreview = "dialog.capture.preview.stop";
     public const string CaptureSuspended = "dialog.capture.suspended";
 
     /// <summary>Localization key for a detector name, for example <c>Detector.mog2.Name</c>.</summary>

@@ -424,7 +424,10 @@ public sealed class MotionDetectorTests
         var sourceKind = form.Children.OfType<Avalonia.Controls.ComboBox>().First();
         sourceKind.SelectedIndex = 2;
         const string endpoint = "https://camera.local/frames?key=private-value";
-        Assert.Single(form.Children.OfType<Avalonia.Controls.TextBox>()).Text = endpoint;
+        var streamField = Assert.Single(form.Children.OfType<Avalonia.Controls.Grid>());
+        var location = Assert.Single(streamField.Children.OfType<Avalonia.Controls.AutoCompleteBox>());
+        Assert.NotEmpty(location.ItemsSource!);
+        location.Text = endpoint;
 
         var result = await page.AcceptAsync();
 

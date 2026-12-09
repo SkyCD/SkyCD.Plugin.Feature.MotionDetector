@@ -21,7 +21,6 @@ using SkyCD.SDK.Capabilities.Storage;
 using SkyCD.SDK.Capabilities.Logging;
 using SkyCD.SDK.Capabilities.Ui;
 using SkyCD.SDK.Localization;
-using SkyCD.UI.Capture;
 using SkyCD.UI.Localization;
 using SkyCD.SDK.Services;
 
@@ -35,7 +34,6 @@ public sealed partial class MotionDetectorPlugin(ICatalogService? catalog = null
     IHostDialogService? dialogApi = null, ILogger? logger = null,
     IPluginDatabaseService? storage = null) : ILiveSource, IHasSecretProperties,
     IPluginConfigurationCapability, ILocalizationPluginCapability,
-    ILiveCapturePreview, ICaptureUrlExamples,
     ITranslationRegistryConsumer
 {
     private readonly ITranslationProvider text = translations ?? new ScopedTranslationProvider(MotionDetectorKeys.Text);
@@ -74,11 +72,6 @@ public sealed partial class MotionDetectorPlugin(ICatalogService? catalog = null
             Interlocked.Exchange(ref diskFullDialogOpen, 0);
         }
     }
-
-    public IReadOnlyList<CaptureUrlOption> CaptureUrlExamples => StreamExamples.Urls;
-    public string CaptureUrlDirectoryAttribution => "Statens vegvesen (NLOD)";
-    public async Task<IReadOnlyList<CaptureUrlOption>> LoadCaptureUrlExamplesAsync() =>
-        [.. await PublicWebcamDirectory.LoadAsync().ConfigureAwait(false), .. CaptureUrlExamples];
 
     /// <summary>Gets whether sources and settings can be persisted into a currently open catalog.</summary>
     public bool IsCatalogAvailable => catalog?.OpenedCatalogPath is not null;
@@ -170,10 +163,6 @@ public sealed partial class MotionDetectorPlugin(ICatalogService? catalog = null
         ArgumentNullException.ThrowIfNull(configuration);
         return CapturePreviewer.CaptureAsync(configuration, GetDetectorSettings(), cancellationToken);
     }
-
-    public Task StreamPreviewAsync(SourceConfiguration source, Func<SourcePreviewResult, Task> publish,
-        CancellationToken cancellationToken) =>
-        CapturePreviewer.StreamAsync(source, GetDetectorSettings(), publish, cancellationToken);
 
     /// <inheritdoc />
     public IReadOnlyList<SourceDetectorDescriptor> GetDetectors() => DetectorCatalog.Describe();
