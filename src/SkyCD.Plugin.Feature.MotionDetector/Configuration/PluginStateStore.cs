@@ -6,14 +6,15 @@ using SkyCD.Plugin.Feature.MotionDetector.Detectors;
 using SkyCD.Plugin.Feature.MotionDetector.Models;
 using SkyCD.SDK.Capabilities.Sources;
 using SkyCD.SDK.Capabilities.Storage;
+using SkyCD.SDK.Services;
 
 namespace SkyCD.Plugin.Feature.MotionDetector.Configuration;
 
 /// <summary>
 /// Plugin-owned persistence for configured sources and the global detector settings. Records live in the open
-/// catalog through <see cref="IPluginDataStorage"/>, so the host never keeps motion-detector state.
+/// catalog through <see cref="IPluginDocumentService"/>, so the host never keeps motion-detector state.
 /// </summary>
-internal sealed class PluginStateStore(IPluginDataStorage storage)
+internal sealed class PluginStateStore(IPluginDocumentService storage)
 {
     private const string SourcesCollection = "sources";
     private const string SettingsCollection = "settings";

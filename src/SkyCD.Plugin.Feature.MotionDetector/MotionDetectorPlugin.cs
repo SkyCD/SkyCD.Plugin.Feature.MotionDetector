@@ -23,6 +23,7 @@ using SkyCD.SDK.Capabilities.Ui;
 using SkyCD.SDK.Localization;
 using SkyCD.UI.Capture;
 using SkyCD.UI.Localization;
+using SkyCD.SDK.Services;
 
 namespace SkyCD.Plugin.Feature.MotionDetector;
 
@@ -32,7 +33,7 @@ namespace SkyCD.Plugin.Feature.MotionDetector;
 /// </summary>
 public sealed class MotionDetectorPlugin(ITranslationProvider? translations = null,
     IHostDialogService? dialogApi = null, ILogger? logger = null,
-    [CatalogStorage] IPluginDataStorage? storage = null) : IPluginCapability, IActivatablePluginCapability,
+    [CatalogStorage] IPluginDocumentService? storage = null) : IPluginCapability, IActivatablePluginCapability,
     ISourceFactoryPluginCapability, ISourceFactoryHostConsumer,
     IPluginConfigurationCapability, ILocalizationPluginCapability, ICatalogLifecyclePluginCapability,
     ILiveCapturePreview, ICaptureUrlExamples, ICaptureCatalogPlacement,

@@ -24,6 +24,7 @@ using SkyCD.SDK.Capabilities.Storage;
 using SkyCD.TestSupport;
 using SkyCD.UI.Capture;
 using Xunit;
+using SkyCD.SDK.Services;
 
 namespace SkyCD.Plugin.Feature.MotionDetector.Tests;
 
@@ -865,11 +866,11 @@ public sealed class MotionDetectorTests
         }
     }
 
-    private sealed class CatalogStorage : IPluginDataStorage
+    private sealed class CatalogStorage : IPluginDocumentService
     {
-        public IPluginDataStorage? Current { get; set; }
+        public IPluginDocumentService? Current { get; set; }
 
-        private IPluginDataStorage Storage => Current ?? throw new InvalidOperationException("No catalog is open.");
+        private IPluginDocumentService Storage => Current ?? throw new InvalidOperationException("No catalog is open.");
 
         public IPluginCollection OpenCollection(string name) => Storage.OpenCollection(name);
 
@@ -877,7 +878,7 @@ public sealed class MotionDetectorTests
             Storage.CreateTemporaryCollection(name);
     }
 
-    private sealed class FakeStorage : IPluginDataStorage
+    private sealed class FakeStorage : IPluginDocumentService
     {
         private readonly Dictionary<string, FakeCollection> collections = new(StringComparer.Ordinal);
 

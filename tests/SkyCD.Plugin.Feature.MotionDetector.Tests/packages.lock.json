@@ -31,7 +31,7 @@
         "type": "Direct",
         "requested": "[3.0.0-alpha.47, 3.0.0-alpha.47]",
         "resolved": "3.0.0-alpha.47",
-        "contentHash": "mpu7z91IEYpblrAHQGdDWfpttHO008MuMdYOaZ0ZwBnH2rxvQ6dSF3KdJDwPpXym6LwFvMBiw2061yYJKb6sUw=="
+        "contentHash": "ico+J1bLSzMfm8KrVHEY7TeoJE+vTYvfv1+nrHh180Le02uwGaMAenm5vnky5yMZGIwQl3U6MVcsUv6VBMj7Uw=="
       },
       "xunit": {
         "type": "Direct",
