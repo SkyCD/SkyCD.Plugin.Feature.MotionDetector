@@ -76,12 +76,15 @@ dialog:
     device: "Kamera"
     url: "Srauto URL"
   capture:
+    preview:
+      stop: "Sustabdyti peržiūrą"
     suspended: "Įrašymas pristabdytas, kol nebus atvertas katalogas."
 common:
   save: "Išsaugoti"
 message:
   options:
     catalog_unavailable: "Prieš konfigūruodami judesio aptikimą atverkite katalogą."
+    settings_unavailable: "Judesio aptikimo nustatymai nepasiekiami."
   general:
     native_unavailable: "Nepavyko įkelti kartu pateiktos OpenCV vykdymo aplinkos."
     source_url_invalid: "Įveskite tinkamą absoliutų URL su schema."

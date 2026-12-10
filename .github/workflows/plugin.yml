@@ -38,6 +38,7 @@ jobs:
           - { runner: ubuntu-latest, rid: linux-x64 }
           - { runner: macos-latest, rid: osx-arm64 }
     runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
     env:
       NuGetPackageSourceCredentials_skycd: Username=${{ github.actor }};Password=${{ secrets.GITHUB_TOKEN }};ValidAuthenticationTypes=Basic
       PACKAGE_RID: ${{ matrix.rid }}
@@ -54,17 +55,16 @@ jobs:
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 10.0.x
-      - name: Build and test
-        shell: pwsh
-        run: |
-          dotnet restore --locked-mode
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          dotnet format --verify-no-changes --no-restore --verbosity minimal
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          dotnet build -c Release --no-restore -p:OpenCvNativeRuntime=$env:PACKAGE_RID
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          dotnet test -c Release --no-build --no-restore -p:OpenCvNativeRuntime=$env:PACKAGE_RID
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Restore locked packages
+        run: dotnet restore --locked-mode
+      - name: Verify formatting
+        run: dotnet format --verify-no-changes --no-restore --verbosity minimal
+      - name: Build Motion Detector
+        run: dotnet build -c Release --no-restore -p:OpenCvNativeRuntime=${{ matrix.rid }}
+      - name: Test Motion Detector
+        run: >
+          dotnet test -c Release --no-build --no-restore -p:OpenCvNativeRuntime=${{ matrix.rid }}
+          --blame-hang --blame-hang-timeout 2m --blame-hang-dump-type none
       - name: Pack marketplace payload
         shell: pwsh
         run: |

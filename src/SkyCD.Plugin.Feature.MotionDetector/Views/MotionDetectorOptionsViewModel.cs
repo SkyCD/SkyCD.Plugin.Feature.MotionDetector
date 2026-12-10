@@ -9,7 +9,6 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using IconPacks.Avalonia.Lucide;
 using SkyCD.Plugin.Feature.MotionDetector.Exceptions;
 using SkyCD.Plugin.Feature.MotionDetector.Models;
-using SkyCD.SDK.Capabilities.Sources;
 using SkyCD.SDK.Capabilities.Configuration;
 using SkyCD.UI.Localization;
 
@@ -45,7 +44,7 @@ public sealed record CaptureFormatChoice(CaptureOutputFormat Format)
 /// <summary>A numeric detector parameter bound to a slider row on the options page.</summary>
 public sealed partial class DetectorParameterRow : ObservableObject
 {
-    public DetectorParameterRow(SourceDetectorParameter parameter, double value)
+    internal DetectorParameterRow(SourceDetectorParameter parameter, double value)
     {
         Key = parameter.Key;
         DisplayName = parameter.DisplayName;
@@ -71,8 +70,7 @@ public sealed partial class DetectorParameterRow : ObservableObject
 }
 
 /// <summary>
-/// Options page for the global detector selection. The page reads the plugin's in-memory settings, so it opens
-/// without touching storage; saving persists through plugin storage, which requires an open catalog.
+/// Options page for capture defaults stored in the plugin database.
 /// </summary>
 public sealed partial class MotionDetectorOptionsViewModel : ObservableObject
 {
@@ -85,7 +83,7 @@ public sealed partial class MotionDetectorOptionsViewModel : ObservableObject
     public MotionDetectorOptionsViewModel(MotionDetectorPlugin plugin)
     {
         this.plugin = plugin ?? throw new ArgumentNullException(nameof(plugin));
-        IsCatalogOpen = plugin.IsCatalogAvailable;
+        CanSaveDefaults = plugin.CanSaveDefaults;
         foreach (var detector in plugin.GetDetectors())
         {
             Detectors.Add(new DetectorChoice(detector.Id, detector.DisplayName, detector.Description));
@@ -132,8 +130,7 @@ public sealed partial class MotionDetectorOptionsViewModel : ObservableObject
     [ObservableProperty]
     private DetectorChoice? selectedDetector;
 
-    [ObservableProperty]
-    private bool isCatalogOpen;
+    public bool CanSaveDefaults { get; }
 
     public bool HasParameters => Parameters.Count > 0;
 
@@ -190,7 +187,7 @@ public sealed partial class MotionDetectorOptionsViewModel : ObservableObject
         var output = new CaptureOutputSettings(format, IncludeRegions, Math.Clamp(RetentionGigabytes ?? 10m, 0.01m, 100000m));
         try
         {
-            if (IsCatalogOpen && (plugin.GetOutputSettings() != output || current.DetectorId != SelectedDetector?.Id ||
+            if (CanSaveDefaults && (plugin.GetOutputSettings() != output || current.DetectorId != SelectedDetector?.Id ||
                                   !current.Parameters.OrderBy(pair => pair.Key)
                                       .SequenceEqual(parameters.OrderBy(pair => pair.Key))))
             {
@@ -205,7 +202,7 @@ public sealed partial class MotionDetectorOptionsViewModel : ObservableObject
             return new PluginConfigurationResult
             {
                 Success = false,
-                Error = MotionDetectorKeys.Text.Get(MotionDetectorKeys.CatalogUnavailable)
+                Error = MotionDetectorKeys.Text.Get(MotionDetectorKeys.SettingsUnavailable)
             };
         }
         catch (MotionDetectorSourceException exception)

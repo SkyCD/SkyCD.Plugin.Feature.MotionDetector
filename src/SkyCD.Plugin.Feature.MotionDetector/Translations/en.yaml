@@ -76,12 +76,15 @@ dialog:
     device: "Camera"
     url: "Stream URL"
   capture:
+    preview:
+      stop: "Stop preview"
     suspended: "Capture is paused until a catalog is open."
 common:
   save: "Save"
 message:
   options:
     catalog_unavailable: "Open a catalog before configuring motion detection."
+    settings_unavailable: "Motion Detector settings are unavailable."
   general:
     native_unavailable: "The bundled OpenCV runtime could not be loaded on this platform."
     source_url_invalid: "Enter a valid absolute URL, including the scheme."

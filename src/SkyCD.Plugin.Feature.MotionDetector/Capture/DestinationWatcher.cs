@@ -1,3 +1,5 @@
+using SkyCD.SDK.Services;
+using SkyCD.SDK.Capabilities.Catalog;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -7,9 +9,7 @@ using System.Threading;
 using System.Threading.Channels;
 using System.Threading.Tasks;
 using SkyCD.Plugin.Feature.MotionDetector.Models;
-using SkyCD.SDK.Capabilities.Sources;
 using SkyCD.SDK.Capabilities.Menu;
-using SkyCD.UI.Capture;
 using SkyCD.UI.Localization;
 
 using SkyCD.SDK.Capabilities.Logging;
@@ -23,32 +23,31 @@ namespace SkyCD.Plugin.Feature.MotionDetector.Capture;
 /// </summary>
 internal sealed class DestinationWatcher : IDisposable
 {
-    private const int MaxBatch = 20;
     private const int StableChecks = 20;
 
     private readonly SourceConfiguration source;
-    private readonly ISourceFactoryHostApi host;
+    private readonly ICatalogService catalog;
+    private readonly ICatalogMediaToken token;
     private readonly Action<string> report;
-    private readonly string? catalogParentId;
     private readonly string? captureDirectory;
     private readonly Lazy<Task<(double Latitude, double Longitude)?>> coordinates;
     private readonly FileSystemWatcher? watcher;
-    private readonly Channel<(string Path, bool Expired, bool Temporary)> pending =
-        Channel.CreateUnbounded<(string, bool, bool)>();
+    private readonly Channel<(string Path, bool Expired)> pending =
+        Channel.CreateUnbounded<(string, bool)>();
     private readonly HashSet<string> known = new(StringComparer.OrdinalIgnoreCase);
     private readonly CancellationTokenSource cancellation;
     private readonly Task pump;
     private readonly ILogger? logger;
     private bool disposed;
 
-    public DestinationWatcher(SourceConfiguration source, ISourceFactoryHostApi host, Action<string> report,
-        string? catalogParentId = null, (double Latitude, double Longitude)? coordinates = null,
+    public DestinationWatcher(SourceConfiguration source, ICatalogService catalog, ICatalogMediaToken token, Action<string> report,
+        (double Latitude, double Longitude)? coordinates = null,
         string? captureDirectory = null, CancellationToken catalogToken = default, ILogger? logger = null)
     {
         this.source = source;
-        this.host = host;
+        this.catalog = catalog;
+        this.token = token;
         this.report = report;
-        this.catalogParentId = catalogParentId;
         this.captureDirectory = captureDirectory;
         this.logger = logger;
         this.coordinates = new Lazy<Task<(double Latitude, double Longitude)?>>(() =>
@@ -116,12 +115,10 @@ internal sealed class DestinationWatcher : IDisposable
             }
         }
 
-        pending.Writer.TryWrite((path, false, false));
+        pending.Writer.TryWrite((path, false));
     }
 
-    public void EnqueueTemporary(string path) => pending.Writer.TryWrite((path, false, true));
-
-    public void EnqueueExpired(string path) => pending.Writer.TryWrite((path, true, false));
+    public void EnqueueExpired(string path) => pending.Writer.TryWrite((path, true));
 
     public async Task CompleteAsync()
     {
@@ -143,69 +140,23 @@ internal sealed class DestinationWatcher : IDisposable
     {
         try
         {
-            while (await pending.Reader.WaitToReadAsync(cancellation.Token).ConfigureAwait(false))
+            await foreach (var (path, expired) in pending.Reader.ReadAllAsync(cancellation.Token).ConfigureAwait(false))
             {
-                var batch = new List<SourceFile>(MaxBatch);
-                while (batch.Count < MaxBatch && pending.Reader.TryRead(out var pendingFile))
-                {
-                    cancellation.Token.ThrowIfCancellationRequested();
-                    if (pendingFile.Expired)
-                    {
-                        // A prior item in the same batch may have disappeared before import.
-                        batch.RemoveAll(file => file.Properties["FullName"] == pendingFile.Path);
-                        if (host is ICaptureRetentionHost retentionHost)
-                        {
-                            try
-                            {
-                                await retentionHost.RemoveExpiredCaptureAsync(source.SourceId, source.CatalogFolder,
-                                    catalogParentId, pendingFile.Path, cancellation.Token).ConfigureAwait(false);
-                            }
-                            catch (Exception) when (!cancellation.IsCancellationRequested)
-                            {
-                                logger?.Log(PluginLogLevel.Warning, "Could not remove an expired motion capture from the catalog.");
-                                report(MotionDetectorKeys.Text.Format(MotionDetectorKeys.ImportFailed,
-                                    source.DestinationFolder));
-                            }
-                        }
-
-                        continue;
-                    }
-
-                    var file = await BuildAsync(pendingFile.Path, pendingFile.Temporary, cancellation.Token)
-                        .ConfigureAwait(false);
-                    if (file is not null)
-                    {
-                        batch.Add(file);
-                        if (pendingFile.Temporary)
-                        {
-                            break;
-                        }
-                    }
-                }
-
-                if (batch.Count == 0)
-                {
-                    continue;
-                }
-
                 try
                 {
-                    cancellation.Token.ThrowIfCancellationRequested();
-                    await host.ImportSourceFilesAsync(batch, cancellation.Token).ConfigureAwait(false);
-                    if (logger?.IsEnabled(PluginLogLevel.Debug) == true)
+                    if (expired)
                     {
-                        logger.Log(PluginLogLevel.Debug, $"Imported {batch.Count} motion capture files into the catalog.");
+                        await catalog.DeleteAsync(token, RecordId(path), cancellation.Token).ConfigureAwait(false);
+                    }
+                    else if (await BuildAsync(path, cancellation.Token).ConfigureAwait(false) is { } record)
+                    {
+                        await catalog.UpsertAsync(token, record, cancellation.Token).ConfigureAwait(false);
                     }
                 }
-                catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
+                catch (Exception) when (!cancellation.IsCancellationRequested)
                 {
-                    return;
-                }
-                catch (Exception)
-                {
-                    logger?.Log(PluginLogLevel.Warning, "Could not import motion captures into the catalog.");
-                    report(MotionDetectorKeys.Text.Format(MotionDetectorKeys.ImportFailed,
-                        source.DestinationFolder));
+                    logger?.Log(PluginLogLevel.Warning, "Could not update a motion capture in the catalog.");
+                    report(MotionDetectorKeys.Text.Format(MotionDetectorKeys.ImportFailed, source.DestinationFolder));
                 }
             }
         }
@@ -215,55 +166,37 @@ internal sealed class DestinationWatcher : IDisposable
         }
     }
 
-    private async Task<SourceFile?> BuildAsync(string path, bool temporary, CancellationToken cancellationToken)
+    private string RecordId(string path) => Path.GetRelativePath(source.DestinationFolder, path)
+        .Replace(Path.DirectorySeparatorChar, '/');
+
+    private async Task<CatalogRecord?> BuildAsync(string path, CancellationToken cancellationToken)
     {
-        var info = temporary ? new FileInfo(path) :
-            await WaitForStableAsync(path, cancellationToken).ConfigureAwait(false);
-        if (info is null)
+        if (await WaitForStableAsync(path, cancellationToken).ConfigureAwait(false) is not { } info)
         {
             return null;
         }
 
-        var length = info.Exists ? info.Length : 0;
-        var properties = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        var properties = new Dictionary<string, object?>
         {
-            ["Name"] = info.Name,
-            ["Size"] = length.ToString(CultureInfo.InvariantCulture),
             ["LastWriteTime"] = info.LastWriteTime.ToString("O", CultureInfo.InvariantCulture),
             ["LastAccessTime"] = info.LastAccessTime.ToString("O", CultureInfo.InvariantCulture),
             ["CreationTime"] = info.CreationTime.ToString("O", CultureInfo.InvariantCulture),
-            ["IsReadOnly"] = (info.Exists && info.IsReadOnly).ToString(CultureInfo.InvariantCulture),
-            ["Attributes"] = (info.Exists ? info.Attributes : FileAttributes.Normal).ToString(),
-            ["FullName"] = info.FullName
+            ["IsReadOnly"] = info.IsReadOnly,
+            ["Attributes"] = info.Attributes.ToString(),
         };
-        if (captureDirectory is not null)
+        if (CaptureSourceKinds.IsUrl(source.KindId) &&
+            await coordinates.Value.WaitAsync(cancellationToken).ConfigureAwait(false) is { } location)
         {
-            properties[ICaptureCatalogPlacement.TemporaryPathProperty] = Path.ChangeExtension(info.FullName, ".tmp");
-        }
-        properties[ICaptureCatalogPlacement.SourceIdProperty] = source.SourceId;
-        if (!string.IsNullOrWhiteSpace(catalogParentId))
-        {
-            properties[ICaptureCatalogPlacement.ParentIdProperty] = catalogParentId;
+            properties["GPSLatitude"] = location.Latitude.ToString("R", CultureInfo.InvariantCulture);
+            properties["GPSLongitude"] = location.Longitude.ToString("R", CultureInfo.InvariantCulture);
         }
 
-        if (CaptureSourceKinds.IsUrl(source.KindId))
+        return new CatalogRecord(RecordId(info.FullName), info.Name, CatalogRecordKind.File)
         {
-            properties["Source"] = source.Location;
-            if (await coordinates.Value.WaitAsync(cancellationToken).ConfigureAwait(false) is { } location)
-            {
-                properties["GPSLatitude"] = location.Latitude.ToString("R", CultureInfo.InvariantCulture);
-                properties["GPSLongitude"] = location.Longitude.ToString("R", CultureInfo.InvariantCulture);
-            }
-        }
-
-        return new SourceFile(
-            source.CatalogFolder,
-            captureDirectory is null
-                ? info.LastWriteTime.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
-                : Path.GetFileName(info.DirectoryName)!,
-            info.Name,
-            length,
-            properties);
+            SourceFilePath = info.FullName,
+            Size = info.Length,
+            Properties = properties,
+        };
     }
 
     /// <summary>

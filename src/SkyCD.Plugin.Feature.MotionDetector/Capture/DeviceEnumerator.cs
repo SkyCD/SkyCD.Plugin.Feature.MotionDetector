@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using FlashCap;
-using SkyCD.SDK.Capabilities.Sources;
+using SkyCD.Plugin.Feature.MotionDetector.Models;
 
 namespace SkyCD.Plugin.Feature.MotionDetector.Capture;
 
