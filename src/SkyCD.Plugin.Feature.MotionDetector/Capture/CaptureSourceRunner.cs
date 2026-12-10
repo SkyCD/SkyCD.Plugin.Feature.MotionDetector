@@ -329,7 +329,7 @@ internal sealed class CaptureSourceRunner : IDisposable
         }
 
         Report(exception is Mp4EncoderUnavailableException
-            ? MotionDetectorKeys.Text.Get(MotionDetectorKeys.Mp4EncoderUnavailable)
+            ? MotionDetectorKeys.Text.Get(MotionDetectorKeys.Mp4EncoderException)
             : MotionDetectorKeys.Text.Format(MotionDetectorKeys.FrameWriteFailed, source.DestinationFolder));
     }
 
