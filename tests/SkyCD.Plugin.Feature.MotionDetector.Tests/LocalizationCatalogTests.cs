@@ -41,17 +41,6 @@ public sealed class LocalizationCatalogTests
     }
 
     [Fact]
-    public void CatalogsMatchTheEmbeddedDocuments()
-    {
-        var catalogs = RegisteredCatalog();
-        var translations = new MotionDetectorPlugin().GetTranslations();
-
-        Assert.Equivalent(new[] { "en", "lt" }, translations.Keys);
-        Assert.Equal(catalogs.GetCatalog("en"), translations["en"]);
-        Assert.Equal(catalogs.GetCatalog("lt"), translations["lt"]);
-    }
-
-    [Fact]
     public void CatalogsParseToIdenticalFlatKeySets()
     {
         var catalogs = RegisteredCatalog();
@@ -89,7 +78,7 @@ public sealed class LocalizationCatalogTests
         Assert.True(english.ContainsKey("window.general.source_kind.file"));
     }
 
-    private static EmbeddedTranslationCatalog RegisteredCatalog()
+    internal static EmbeddedTranslationCatalog RegisteredCatalog()
     {
         var plugin = new MotionDetectorPlugin();
         var registry = new RecordingRegistry();

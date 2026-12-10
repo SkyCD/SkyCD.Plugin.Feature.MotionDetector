@@ -33,7 +33,7 @@ namespace SkyCD.Plugin.Feature.MotionDetector;
 public sealed partial class MotionDetectorPlugin(ICatalogService? catalog = null, ITranslationProvider? translations = null,
     IHostDialogService? dialogApi = null, ILogger? logger = null,
     IPluginDatabaseService? storage = null) : ILiveSource, IHasSecretProperties,
-    IPluginConfigurationCapability, ILocalizationPluginCapability,
+    IPluginConfigurationCapability,
     ITranslationRegistryConsumer
 {
     private readonly ITranslationProvider text = translations ?? new ScopedTranslationProvider(MotionDetectorKeys.Text);
@@ -229,9 +229,6 @@ public sealed partial class MotionDetectorPlugin(ICatalogService? catalog = null
     /// <inheritdoc />
     public void InitializeTranslationRegistry(ITranslationRegistry registry) =>
         registry.RegisterCatalog(Catalogs);
-
-    /// <inheritdoc />
-    public IReadOnlyDictionary<string, string> GetTranslations() => Catalogs.GetTranslations();
 
     private void Report(string message) => logger?.Log(PluginLogLevel.Information, message);
 
