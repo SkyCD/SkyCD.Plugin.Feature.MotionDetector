@@ -92,7 +92,6 @@ message:
     preview_failed: "Per skirtą laiką nepavyko gauti peržiūros kadro."
     destination_required: "Pasirinkite absoliutų fizinį aplanką įrašomiems kadrams."
     frame_write_failed: "Nepavyko įrašyti užfiksuoto kadro į „{0}“."
-    mp4_encoder_unavailable: "„SkyCD“ nepavyko įkelti kartu pateikiamo MP4 koduotuvo."
     catalog_folder_required: "Įveskite katalogo aplanko pavadinimą."
     label_required: "Įveskite šaltinio pavadinimą."
     import_failed: "Nepavyko į katalogą įtraukti failų iš „{0}“."
@@ -119,3 +118,13 @@ ui:
     person-vehicle:
       name: "Žmonių arba transporto priemonių aptikimas"
       description: "Fiksuoja kadrus, kai „NanoDet“ aptinka žmogų arba transporto priemonę."
+
+exceptions:
+  sky_cd:
+    plugin:
+      feature:
+        motion_detector:
+          exceptions:
+            motion_detector_settings_exception: "Judesio aptikimo nustatymams reikia atverto katalogo."
+            motion_detector_source_exception: "Nepavyko išsaugoti fiksavimo šaltinio „{0}“ atvertame kataloge."
+            mp4_encoder_unavailable_exception: "Pridėtas MP4 koduotuvas nepasiekiamas."

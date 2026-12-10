@@ -92,7 +92,6 @@ message:
     preview_failed: "A preview frame could not be captured within the time limit."
     destination_required: "Choose an absolute physical folder for captured frames."
     frame_write_failed: "A capture could not be written to '{0}'."
-    mp4_encoder_unavailable: "SkyCD could not load its bundled MP4 encoder."
     catalog_folder_required: "Enter a catalog folder name."
     label_required: "Enter a source name."
     import_failed: "Captured files in '{0}' could not be added to the catalog."
@@ -119,3 +118,13 @@ ui:
     person-vehicle:
       name: "Person or vehicle detection"
       description: "Uses NanoDet to capture when a person or vehicle is visible."
+
+exceptions:
+  sky_cd:
+    plugin:
+      feature:
+        motion_detector:
+          exceptions:
+            motion_detector_settings_exception: "Motion detector settings require an open catalog."
+            motion_detector_source_exception: "The capture source '{0}' could not be saved into the open catalog."
+            mp4_encoder_unavailable_exception: "The bundled MP4 encoder is unavailable."

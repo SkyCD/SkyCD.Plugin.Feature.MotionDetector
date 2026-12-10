@@ -16,6 +16,10 @@ public static class MotionDetectorKeys
     // Plugin id from AssemblyInfo.cs; used only when the assembly falls outside the SkyCD.Plugin.* convention.
     private const string PluginId = "SkyCD.Plugin.MotionDetector";
 
+    public const string SettingsException = "exceptions.sky_cd.plugin.feature.motion_detector.exceptions.motion_detector_settings_exception";
+    public const string SourceException = "exceptions.sky_cd.plugin.feature.motion_detector.exceptions.motion_detector_source_exception";
+    public const string Mp4EncoderException = "exceptions.sky_cd.plugin.feature.motion_detector.exceptions.mp4_encoder_unavailable_exception";
+
     public const string ProviderName = "window.general.provider_name";
     public const string SourceKindFile = "window.general.source_kind.file";
     public const string SourceKindDevice = "window.general.source_kind.device";
@@ -66,7 +70,6 @@ public static class MotionDetectorKeys
     public const string FolderLatitude = "window.general.folder.latitude";
     public const string FolderLongitude = "window.general.folder.longitude";
     public const string HlsTestVideo = "window.general.hls_test_video";
-    public const string Mp4EncoderUnavailable = "message.general.mp4_encoder_unavailable";
     public const string ImportFailed = "message.general.import_failed";
     public const string StopPreview = "dialog.capture.preview.stop";
     public const string CaptureSuspended = "dialog.capture.suspended";

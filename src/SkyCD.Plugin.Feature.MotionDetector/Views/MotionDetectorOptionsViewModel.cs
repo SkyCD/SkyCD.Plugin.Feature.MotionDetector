@@ -178,6 +178,12 @@ public sealed partial class MotionDetectorOptionsViewModel : ObservableObject
         }
     }
 
+    private static string DescribeException(string key, Exception exception, params object[] arguments)
+    {
+        var translated = MotionDetectorKeys.Text.Format(key, arguments);
+        return translated == key ? exception.Message : translated;
+    }
+
     internal async Task<PluginConfigurationResult> SaveAsync(PluginConfigurationRequest request,
         CancellationToken cancellationToken)
     {
@@ -197,17 +203,17 @@ public sealed partial class MotionDetectorOptionsViewModel : ObservableObject
 
             return new PluginConfigurationResult { Success = true, Settings = request.CurrentSettings };
         }
-        catch (MotionDetectorSettingsException)
+        catch (MotionDetectorSettingsException exception)
         {
             return new PluginConfigurationResult
             {
                 Success = false,
-                Error = MotionDetectorKeys.Text.Get(MotionDetectorKeys.SettingsUnavailable)
+                Error = DescribeException(MotionDetectorKeys.SettingsException, exception)
             };
         }
         catch (MotionDetectorSourceException exception)
         {
-            return new PluginConfigurationResult { Success = false, Error = exception.Message };
+            return new PluginConfigurationResult { Success = false, Error = DescribeException(MotionDetectorKeys.SourceException, exception, exception.Label) };
         }
     }
 }
