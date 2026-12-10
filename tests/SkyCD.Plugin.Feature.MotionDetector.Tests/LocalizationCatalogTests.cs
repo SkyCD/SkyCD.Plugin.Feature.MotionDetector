@@ -80,9 +80,8 @@ public sealed class LocalizationCatalogTests
 
     internal static EmbeddedTranslationCatalog RegisteredCatalog()
     {
-        var plugin = new MotionDetectorPlugin();
         var registry = new RecordingRegistry();
-        plugin.InitializeTranslationRegistry(registry);
+        _ = new MotionDetectorPlugin(registry: registry);
         return Assert.IsType<EmbeddedTranslationCatalog>(registry.Registered);
     }
 
