@@ -88,9 +88,10 @@ public sealed partial class MotionDetectorPlugin(ICatalogService? catalog = null
         new(CaptureSourceKinds.Url, Get(MotionDetectorKeys.SourceKindUrl), Get(MotionDetectorKeys.LocationUrl))
     ];
 
-    /// <inheritdoc />
+    internal Func<IReadOnlyList<SourceDevice>> EnumerateDevices { private get; init; } = DeviceEnumerator.Enumerate;
+
     internal IReadOnlyList<SourceDevice> GetDevices(string kindId) =>
-        kindId == CaptureSourceKinds.Device ? DeviceEnumerator.Enumerate() : [];
+        kindId == CaptureSourceKinds.Device ? EnumerateDevices() : [];
 
     /// <inheritdoc />
     internal Task<SourceProbeResult> ProbeAsync(SourceConfiguration configuration,

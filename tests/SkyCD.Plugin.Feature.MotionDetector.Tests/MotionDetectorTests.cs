@@ -417,9 +417,18 @@ public sealed class MotionDetectorTests
     [Fact]
     public async Task SetupSeparatesCameraCredentialsFromPublicFolderConfiguration()
     {
-        var plugin = new MotionDetectorPlugin();
+        var deviceScans = 0;
+        var plugin = new MotionDetectorPlugin
+        {
+            EnumerateDevices = () =>
+            {
+                deviceScans++;
+                return [new SourceDevice("fixture-camera", "Fixture camera")];
+            }
+        };
         using var page = Assert.IsType<PluginConfigurationPage>(await plugin.GetFormFieldsForCreateAsync(
             Assert.Single(plugin.SupportedFolderTypes), "/catalog.skycd", null));
+        Assert.Equal(1, deviceScans);
         var form = Assert.IsType<Avalonia.Controls.StackPanel>(page.Content);
         var sourceKind = form.Children.OfType<Avalonia.Controls.ComboBox>().First();
         sourceKind.SelectedIndex = 2;
