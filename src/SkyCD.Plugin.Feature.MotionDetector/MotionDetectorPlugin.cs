@@ -30,13 +30,27 @@ namespace SkyCD.Plugin.Feature.MotionDetector;
 /// Contributes motion-detector capture sources to Add To List, runs one bounded capture loop per configured
 /// source folder, and stores each configured source in the catalog.
 /// </summary>
-public sealed partial class MotionDetectorPlugin(ICatalogService? catalog = null, ITranslationProvider? translations = null,
-    IHostDialogService? dialogApi = null, ILogger? logger = null,
-    IPluginDatabaseService? storage = null) : ILiveSource, IHasSecretProperties,
-    IPluginConfigurationCapability,
-    ITranslationRegistryConsumer
+public sealed partial class MotionDetectorPlugin : ILiveSource, IHasSecretProperties,
+    IPluginConfigurationCapability
 {
-    private readonly ITranslationProvider text = translations ?? new ScopedTranslationProvider(MotionDetectorKeys.Text);
+    private readonly ITranslationProvider text;
+    private readonly ICatalogService? catalog;
+    private readonly IHostDialogService? dialogApi;
+    private readonly ILogger? logger;
+    private readonly IPluginDatabaseService? storage;
+
+    public MotionDetectorPlugin(ICatalogService? catalog = null, ITranslationProvider? translations = null,
+    IHostDialogService? dialogApi = null, ILogger? logger = null,
+    IPluginDatabaseService? storage = null, ITranslationRegistry? registry = null)
+    {
+        text = translations ?? new ScopedTranslationProvider(MotionDetectorKeys.Text);
+        this.catalog = catalog;
+        this.dialogApi = dialogApi;
+        this.logger = logger;
+        this.storage = storage;
+        registry?.RegisterCatalog(Catalogs);
+    }
+
 
     private const string ProviderIdentifier = "motion-detector";
 
@@ -226,10 +240,6 @@ public sealed partial class MotionDetectorPlugin(ICatalogService? catalog = null
         new(typeof(MotionDetectorPlugin).Assembly, "SkyCD.Plugin.Feature.MotionDetector.Translations.");
 
     /// <inheritdoc />
-    /// <inheritdoc />
-    public void InitializeTranslationRegistry(ITranslationRegistry registry) =>
-        registry.RegisterCatalog(Catalogs);
-
     private void Report(string message) => logger?.Log(PluginLogLevel.Information, message);
 
     private string Get(string key) => text.Get(key);
