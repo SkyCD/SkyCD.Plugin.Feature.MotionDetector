@@ -36,6 +36,7 @@ public static class MotionDetectorKeys
     public const string Saved = "window.options.saved";
     public const string RestartHint = "window.options.restart_hint";
     public const string CatalogUnavailable = "message.options.catalog_unavailable";
+    public const string SettingsUnavailable = "message.options.settings_unavailable";
     public const string NativeUnavailable = "message.general.native_unavailable";
     public const string SourceDirectoryMissing = "window.general.source_directory_missing";
     public const string SourceFileMissing = "window.general.source_file_missing";

@@ -14,8 +14,8 @@
     </UserControl.Styles>
     <DockPanel Margin="{DynamicResource SkyInsetMd}">
         <TextBlock DockPanel.Dock="Top"
-                   Text="{i18n:Translate {x:Static models:MotionDetectorKeys.CatalogUnavailable}, Namespace={x:Static models:MotionDetectorKeys.Namespace}}"
-                   IsVisible="{Binding !IsCatalogOpen}"
+                   Text="{i18n:Translate {x:Static models:MotionDetectorKeys.SettingsUnavailable}, Namespace={x:Static models:MotionDetectorKeys.Namespace}}"
+                   IsVisible="{Binding !CanSaveDefaults}"
                    TextWrapping="Wrap"
                    Margin="{DynamicResource SkyGapBottomMd}" />
 
@@ -26,7 +26,7 @@
 
         <Grid DockPanel.Dock="Top" ColumnDefinitions="*,*" RowDefinitions="Auto,Auto"
               ColumnSpacing="{DynamicResource SkySpaceLg}" RowSpacing="{DynamicResource SkySpaceSm}"
-              Margin="{DynamicResource SkyGapBottomMd}" IsEnabled="{Binding IsCatalogOpen}">
+              Margin="{DynamicResource SkyGapBottomMd}" IsEnabled="{Binding CanSaveDefaults}">
             <StackPanel Spacing="{DynamicResource SkySpaceXxs}">
                 <TextBlock Text="{i18n:Translate {x:Static models:MotionDetectorKeys.OutputType}, Namespace={x:Static models:MotionDetectorKeys.Namespace}}" />
                 <ComboBox ItemsSource="{Binding OutputModes}" SelectedItem="{Binding SelectedOutputMode}"
@@ -106,7 +106,7 @@
             </Grid>
 
             <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                <StackPanel Spacing="{DynamicResource SkySpaceSm}" IsEnabled="{Binding IsCatalogOpen}"
+                <StackPanel Spacing="{DynamicResource SkySpaceSm}" IsEnabled="{Binding CanSaveDefaults}"
                             IsVisible="{Binding HasParameters}">
                     <TextBlock Text="{i18n:Translate {x:Static models:MotionDetectorKeys.ParametersLabel}, Namespace={x:Static models:MotionDetectorKeys.Namespace}}" />
                     <ItemsControl ItemsSource="{Binding Parameters}">

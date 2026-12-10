@@ -76,6 +76,8 @@ public sealed partial class MotionDetectorPlugin(ICatalogService? catalog = null
     /// <summary>Gets whether sources and settings can be persisted into a currently open catalog.</summary>
     public bool IsCatalogAvailable => catalog?.OpenedCatalogPath is not null;
 
+    internal bool CanSaveDefaults => storage is not null;
+
     /// <inheritdoc />
     internal IReadOnlyList<SourceKind> GetSourceKinds() =>
     [

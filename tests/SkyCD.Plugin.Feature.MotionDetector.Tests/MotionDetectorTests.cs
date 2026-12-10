@@ -736,11 +736,12 @@ public sealed class MotionDetectorTests
     }
 
     [Fact]
-    public async Task OptionsSave_PersistsTheSelectedDetectorAndItsDraftParameters()
+    public async Task OptionsSave_PersistsDefaultsWithoutAnOpenCatalog()
     {
         var storage = new FakeStorage();
-        var plugin = new MotionDetectorPlugin(new FakeCatalog { OpenedCatalogPath = "catalog" }, storage: storage);
+        var plugin = new MotionDetectorPlugin(storage: storage);
         var model = new MotionDetectorOptionsViewModel(plugin);
+        Assert.True(model.CanSaveDefaults);
         var selected = model.Detectors.Single(choice => choice.Id == DetectorCatalog.BlobTracking);
         model.SelectedDetector = selected;
         model.Parameters.Single(parameter => parameter.Key == "movementPixels").Value = 12;
