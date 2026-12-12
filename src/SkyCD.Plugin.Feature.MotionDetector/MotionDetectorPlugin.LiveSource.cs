@@ -12,7 +12,6 @@ using Avalonia.Layout;
 using Avalonia.Threading;
 using Avalonia.Automation;
 using Avalonia.Media.Imaging;
-using Avalonia.Platform.Storage;
 using SkyCD.Plugin.Feature.MotionDetector.Capture;
 using SkyCD.Plugin.Feature.MotionDetector.Detectors;
 using SkyCD.Plugin.Feature.MotionDetector.Exceptions;
@@ -20,6 +19,7 @@ using SkyCD.Plugin.Feature.MotionDetector.Models;
 using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.Configuration;
 using LiveSourceType = SkyCD.SDK.Capabilities.Sources.LiveSourceType;
+using SkyCD.UI.Controls.Inputs;
 using SkyCD.UI.Localization;
 
 namespace SkyCD.Plugin.Feature.MotionDetector;
@@ -53,7 +53,7 @@ public sealed partial class MotionDetectorPlugin
         };
         AutomationProperties.SetName(kind, LocalizationService.Current.Get(UiKeys.CaptureSourceType));
         var devices = new ComboBox { Classes = { "source-field" } };
-        var location = new TextBox { Classes = { "source-field" } };
+        var location = new FilePicker();
         var examples = StreamExamples.Urls;
         var streamLocation = new AutoCompleteBox
         {
@@ -87,12 +87,6 @@ public sealed partial class MotionDetectorPlugin
             Text = "Statens vegvesen (NLOD)",
             IsVisible = false,
         };
-        var browse = new Button
-        {
-            Content = LocalizationService.Current.Get(UiKeys.BrowseSourcePath),
-            Classes = { "text-action" },
-            HorizontalAlignment = HorizontalAlignment.Left,
-        };
         var preview = new Button
         {
             Content = LocalizationService.Current.Get(UiKeys.CapturePreview),
@@ -106,7 +100,7 @@ public sealed partial class MotionDetectorPlugin
         SourceKind SelectedKind() => kinds[Math.Max(0, kind.SelectedIndex)];
         string? SelectedEndpoint(SourceKind selected) => selected.UseDevicePicker
             ? (devices.SelectedIndex >= 0 ? cameras[devices.SelectedIndex].Id : null)
-            : (selected.UseFilePicker ? location.Text : streamLocation.Text)?.Trim();
+            : selected.UseFilePicker ? location.FilePath : streamLocation.Text?.Trim();
 
         var directoryAvailable = false;
 
@@ -120,23 +114,21 @@ public sealed partial class MotionDetectorPlugin
                 devices.SelectedIndex = cameras.Count > 0 ? 0 : -1;
             }
 
-            AutomationProperties.SetName(location, selected.LocationLabel);
             AutomationProperties.SetName(devices, selected.LocationLabel);
-            location.PlaceholderText = selected.LocationLabel;
+            location.Label = selected.LocationLabel;
             location.IsVisible = selected.UseFilePicker;
             AutomationProperties.SetName(streamLocation, selected.LocationLabel);
             streamLocation.PlaceholderText = selected.LocationLabel;
             streamField.IsVisible = CaptureSourceKinds.IsUrl(selected.Id);
             cameraDirectoryAttribution.IsVisible = streamField.IsVisible && directoryAvailable;
             devices.IsVisible = selected.UseDevicePicker;
-            browse.IsVisible = selected.UseFilePicker;
         }
 
         kind.SelectionChanged += (_, _) => UpdateLocation();
         UpdateLocation();
         var fields = new StackPanel
         {
-            Children = { kind, devices, location, browse, streamField, cameraDirectoryAttribution, preview, status, image },
+            Children = { kind, devices, location, streamField, cameraDirectoryAttribution, preview, status, image },
         };
         fields.Bind(StackPanel.SpacingProperty, fields.GetResourceObservable("SkySpaceSm"));
         image.Bind(Layoutable.MaxHeightProperty, fields.GetResourceObservable("SkyCapturePreviewHeight"));
@@ -164,25 +156,18 @@ public sealed partial class MotionDetectorPlugin
                 loadingDirectory = false;
             }
         };
-        browse.Click += async (_, _) =>
-        {
-            if (TopLevel.GetTopLevel(fields)?.StorageProvider is not { CanOpen: true } picker)
-            {
-                return;
-            }
-
-            var files = await picker.OpenFilePickerAsync(new FilePickerOpenOptions());
-            if (!lifetime.IsCancellationRequested && files.FirstOrDefault()?.TryGetLocalPath() is { } path)
-            {
-                location.Text = path;
-            }
-        };
         CancellationTokenSource? activePreview = null;
         Task? previewCompletion = null;
         void StopPreview() => activePreview?.Cancel();
         kind.SelectionChanged += (_, _) => StopPreview();
         devices.SelectionChanged += (_, _) => StopPreview();
-        location.TextChanged += (_, _) => StopPreview();
+        location.PropertyChanged += (_, args) =>
+        {
+            if (args.Property == FilePicker.FilePathProperty)
+            {
+                StopPreview();
+            }
+        };
         streamLocation.TextChanged += (_, _) => StopPreview();
         preview.Click += async (_, _) =>
         {
@@ -193,6 +178,11 @@ public sealed partial class MotionDetectorPlugin
             }
 
             var selected = SelectedKind();
+            if (selected.UseFilePicker && !location.TryValidateFile())
+            {
+                return;
+            }
+
             if (SelectedEndpoint(selected) is not { Length: > 0 } endpoint)
             {
                 status.Text = selected.LocationLabel;
@@ -249,8 +239,16 @@ public sealed partial class MotionDetectorPlugin
             token.ThrowIfCancellationRequested();
             var selected = SelectedKind();
             var endpoint = SelectedEndpoint(selected);
+            if (selected.UseFilePicker && !location.TryValidateFile())
+            {
+                return new PluginConfigurationResult
+                {
+                    Success = false,
+                    Error = location.ValidationFeedback ?? selected.LocationLabel
+                };
+            }
+
             if (string.IsNullOrWhiteSpace(endpoint) ||
-                selected.UseFilePicker && !File.Exists(endpoint) ||
                 CaptureSourceKinds.IsUrl(selected.Id) && !Uri.TryCreate(endpoint, UriKind.Absolute, out _))
             {
                 return new PluginConfigurationResult { Success = false, Error = selected.LocationLabel };

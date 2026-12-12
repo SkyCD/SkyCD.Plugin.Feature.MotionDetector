@@ -448,6 +448,28 @@ public sealed class MotionDetectorTests
     }
 
     [Fact]
+    public async Task SetupRequiresAnExistingFileForLocalVideoCapture()
+    {
+        using var workspace = new TestWorkspace();
+        var plugin = new MotionDetectorPlugin { EnumerateDevices = () => [] };
+        using var page = Assert.IsType<PluginConfigurationPage>(await plugin.GetFormFieldsForCreateAsync(
+            Assert.Single(plugin.SupportedFolderTypes), "/catalog.skycd", null));
+        var form = Assert.IsType<Avalonia.Controls.StackPanel>(page.Content);
+        var sourceKind = form.Children.OfType<Avalonia.Controls.ComboBox>().First();
+        sourceKind.SelectedIndex = 1;
+        var file = Assert.Single(form.Children.OfType<SkyCD.UI.Controls.Inputs.FilePicker>());
+        Assert.True(file.IsVisible);
+
+        file.FilePath = workspace.Root;
+        Assert.False((await page.AcceptAsync()).Success);
+
+        file.FilePath = workspace.CreateFile("video.mp4", "fixture");
+        var result = await page.AcceptAsync();
+        Assert.True(result.Success);
+        Assert.Contains("video.mp4", result.Settings["skycd.motion_detector_configuration"]);
+    }
+
+    [Fact]
     public async Task Probe_RequiresAnOpenCatalogAndAQualifiedDestination()
     {
         using var workspace = new TestWorkspace();
