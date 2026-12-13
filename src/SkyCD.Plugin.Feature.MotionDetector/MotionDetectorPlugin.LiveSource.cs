@@ -47,7 +47,7 @@ public sealed partial class MotionDetectorPlugin
         var kind = fields.SourceKind;
         kind.ItemsSource = kinds.Select(item => item.DisplayName).ToArray();
         kind.SelectedIndex = 0;
-        AutomationProperties.SetName(kind, LocalizationService.Current.Get(UiKeys.CaptureSourceType));
+        AutomationProperties.SetName(kind, LocalizationService.Current.Get(HostTextKeys.CaptureSourceType));
         var devices = fields.Devices;
         var location = fields.Location;
         var examples = StreamExamples.Urls;
@@ -57,7 +57,7 @@ public sealed partial class MotionDetectorPlugin
             (option.Label.Contains(search ?? string.Empty, StringComparison.OrdinalIgnoreCase) ||
              option.Url.Contains(search ?? string.Empty, StringComparison.OrdinalIgnoreCase));
         var showExamples = fields.ShowExamples;
-        AutomationProperties.SetName(showExamples, LocalizationService.Current.Get(UiKeys.CaptureUrlExamples));
+        AutomationProperties.SetName(showExamples, LocalizationService.Current.Get(HostTextKeys.CaptureUrlExamples));
         var streamField = fields.StreamField;
         showExamples.Click += (_, _) =>
         {
@@ -69,7 +69,7 @@ public sealed partial class MotionDetectorPlugin
         streamLocation.DropDownClosed += (_, _) => streamLocation.FilterMode = AutoCompleteFilterMode.Custom;
         var cameraDirectoryAttribution = fields.CameraDirectoryAttribution;
         var preview = fields.Preview;
-        preview.Content = LocalizationService.Current.Get(UiKeys.CapturePreview);
+        preview.Content = LocalizationService.Current.Get(HostTextKeys.CapturePreview);
         var image = fields.PreviewImage;
         var status = fields.Status;
         var lifetime = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -200,7 +200,7 @@ public sealed partial class MotionDetectorPlugin
                 previewCompletion = null;
                 if (!lifetime.IsCancellationRequested)
                 {
-                    preview.Content = LocalizationService.Current.Get(UiKeys.CapturePreview);
+                    preview.Content = LocalizationService.Current.Get(HostTextKeys.CapturePreview);
                 }
             }
         };

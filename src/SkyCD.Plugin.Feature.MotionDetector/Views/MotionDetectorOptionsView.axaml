@@ -1,7 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:iconPacks="https://github.com/MahApps/IconPacks.Avalonia"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:i18n="clr-namespace:SkyCD.UI.Localization;assembly=SkyCD.UI"
+             xmlns:i18n="clr-namespace:SkyCD.UI.Localization;assembly=SkyCD.UI.Localization"
              xmlns:models="clr-namespace:SkyCD.Plugin.Feature.MotionDetector.Models"
              xmlns:vm="clr-namespace:SkyCD.Plugin.Feature.MotionDetector.Views"
              x:Class="SkyCD.Plugin.Feature.MotionDetector.Views.MotionDetectorOptionsView"
