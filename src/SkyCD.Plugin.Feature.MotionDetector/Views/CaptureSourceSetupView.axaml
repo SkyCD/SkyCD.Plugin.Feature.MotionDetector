@@ -1,0 +1,25 @@
+<StackPanel xmlns="https://github.com/avaloniaui"
+            xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+            xmlns:inputs="clr-namespace:SkyCD.UI.Controls.Inputs;assembly=SkyCD.UI"
+            x:Class="SkyCD.Plugin.Feature.MotionDetector.Views.CaptureSourceSetupView"
+            Spacing="{DynamicResource SkySpaceSm}">
+    <ComboBox x:Name="SourceKind" Classes="source-field" />
+    <ComboBox x:Name="Devices" Classes="source-field" />
+    <inputs:FilePicker x:Name="Location" />
+    <Grid x:Name="StreamField" ColumnDefinitions="*,Auto">
+        <AutoCompleteBox x:Name="StreamLocation" Classes="source-field"
+                         ValueMemberBinding="{ReflectionBinding Url}" FilterMode="Custom" MinimumPrefixLength="0">
+            <AutoCompleteBox.ItemTemplate>
+                <DataTemplate>
+                    <TextBlock Text="{ReflectionBinding Label}" />
+                </DataTemplate>
+            </AutoCompleteBox.ItemTemplate>
+        </AutoCompleteBox>
+        <Button x:Name="ShowExamples" Grid.Column="1" Content="▾" Classes="icon-action source-field" />
+    </Grid>
+    <TextBlock x:Name="CameraDirectoryAttribution" Classes="caption"
+               Text="Statens vegvesen (NLOD)" IsVisible="False" />
+    <Button x:Name="Preview" Classes="text-action" HorizontalAlignment="Left" />
+    <TextBlock x:Name="Status" TextWrapping="Wrap" />
+    <Image x:Name="PreviewImage" MaxHeight="{DynamicResource SkyCapturePreviewHeight}" />
+</StackPanel>

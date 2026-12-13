@@ -431,7 +431,7 @@ public sealed class MotionDetectorTests
         using var page = Assert.IsType<PluginConfigurationPage>(await plugin.GetFormFieldsForCreateAsync(
             Assert.Single(plugin.SupportedFolderTypes), "/catalog.skycd", null));
         Assert.Equal(1, deviceScans);
-        var form = Assert.IsType<Avalonia.Controls.StackPanel>(page.Content);
+        var form = Assert.IsAssignableFrom<Avalonia.Controls.StackPanel>(page.Content);
         var sourceKind = form.Children.OfType<Avalonia.Controls.ComboBox>().First();
         sourceKind.SelectedIndex = 2;
         const string endpoint = "https://camera.local/frames?key=private-value";
@@ -454,7 +454,7 @@ public sealed class MotionDetectorTests
         var plugin = new MotionDetectorPlugin { EnumerateDevices = () => [] };
         using var page = Assert.IsType<PluginConfigurationPage>(await plugin.GetFormFieldsForCreateAsync(
             Assert.Single(plugin.SupportedFolderTypes), "/catalog.skycd", null));
-        var form = Assert.IsType<Avalonia.Controls.StackPanel>(page.Content);
+        var form = Assert.IsAssignableFrom<Avalonia.Controls.StackPanel>(page.Content);
         var sourceKind = form.Children.OfType<Avalonia.Controls.ComboBox>().First();
         sourceKind.SelectedIndex = 1;
         var file = Assert.Single(form.Children.OfType<SkyCD.UI.Controls.Inputs.FilePicker>());
