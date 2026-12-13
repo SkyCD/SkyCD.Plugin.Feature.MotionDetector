@@ -6,9 +6,6 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Controls;
-using Avalonia.Controls.Templates;
-using Avalonia.Data;
-using Avalonia.Layout;
 using Avalonia.Threading;
 using Avalonia.Automation;
 using Avalonia.Media.Imaging;
@@ -16,6 +13,7 @@ using SkyCD.Plugin.Feature.MotionDetector.Capture;
 using SkyCD.Plugin.Feature.MotionDetector.Detectors;
 using SkyCD.Plugin.Feature.MotionDetector.Exceptions;
 using SkyCD.Plugin.Feature.MotionDetector.Models;
+using SkyCD.Plugin.Feature.MotionDetector.Views;
 using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.Configuration;
 using LiveSourceType = SkyCD.SDK.Capabilities.Sources.LiveSourceType;
@@ -45,34 +43,22 @@ public sealed partial class MotionDetectorPlugin
         }
 
         var kinds = GetSourceKinds();
-        var kind = new ComboBox
-        {
-            ItemsSource = kinds.Select(item => item.DisplayName).ToArray(),
-            SelectedIndex = 0,
-            Classes = { "source-field" },
-        };
+        var fields = new CaptureSourceSetupView();
+        var kind = fields.SourceKind;
+        kind.ItemsSource = kinds.Select(item => item.DisplayName).ToArray();
+        kind.SelectedIndex = 0;
         AutomationProperties.SetName(kind, LocalizationService.Current.Get(UiKeys.CaptureSourceType));
-        var devices = new ComboBox { Classes = { "source-field" } };
-        var location = new FilePicker();
+        var devices = fields.Devices;
+        var location = fields.Location;
         var examples = StreamExamples.Urls;
-        var streamLocation = new AutoCompleteBox
-        {
-            Classes = { "source-field" },
-            ItemsSource = examples,
-            ValueMemberBinding = new Binding(nameof(CaptureUrlOption.Url)),
-            ItemTemplate = new FuncDataTemplate<CaptureUrlOption>((option, _) => new TextBlock { Text = option?.Label }),
-            ItemFilter = (search, item) => item is CaptureUrlOption option &&
-                (option.Label.Contains(search ?? string.Empty, StringComparison.OrdinalIgnoreCase) ||
-                 option.Url.Contains(search ?? string.Empty, StringComparison.OrdinalIgnoreCase)),
-            FilterMode = AutoCompleteFilterMode.Custom,
-            MinimumPrefixLength = 0,
-        };
-        var showExamples = new Button { Content = "▾", Classes = { "icon-action", "source-field" } };
+        var streamLocation = fields.StreamLocation;
+        streamLocation.ItemsSource = examples;
+        streamLocation.ItemFilter = (search, item) => item is CaptureUrlOption option &&
+            (option.Label.Contains(search ?? string.Empty, StringComparison.OrdinalIgnoreCase) ||
+             option.Url.Contains(search ?? string.Empty, StringComparison.OrdinalIgnoreCase));
+        var showExamples = fields.ShowExamples;
         AutomationProperties.SetName(showExamples, LocalizationService.Current.Get(UiKeys.CaptureUrlExamples));
-        var streamField = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
-        Grid.SetColumn(showExamples, 1);
-        streamField.Children.Add(streamLocation);
-        streamField.Children.Add(showExamples);
+        var streamField = fields.StreamField;
         showExamples.Click += (_, _) =>
         {
             streamLocation.Focus();
@@ -81,20 +67,11 @@ public sealed partial class MotionDetectorPlugin
             streamLocation.IsDropDownOpen = true;
         };
         streamLocation.DropDownClosed += (_, _) => streamLocation.FilterMode = AutoCompleteFilterMode.Custom;
-        var cameraDirectoryAttribution = new TextBlock
-        {
-            Classes = { "caption" },
-            Text = "Statens vegvesen (NLOD)",
-            IsVisible = false,
-        };
-        var preview = new Button
-        {
-            Content = LocalizationService.Current.Get(UiKeys.CapturePreview),
-            Classes = { "text-action" },
-            HorizontalAlignment = HorizontalAlignment.Left,
-        };
-        var image = new Image();
-        var status = new TextBlock { TextWrapping = Avalonia.Media.TextWrapping.Wrap };
+        var cameraDirectoryAttribution = fields.CameraDirectoryAttribution;
+        var preview = fields.Preview;
+        preview.Content = LocalizationService.Current.Get(UiKeys.CapturePreview);
+        var image = fields.PreviewImage;
+        var status = fields.Status;
         var lifetime = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         IReadOnlyList<SourceDevice> cameras = [];
         SourceKind SelectedKind() => kinds[Math.Max(0, kind.SelectedIndex)];
@@ -126,12 +103,6 @@ public sealed partial class MotionDetectorPlugin
 
         kind.SelectionChanged += (_, _) => UpdateLocation();
         UpdateLocation();
-        var fields = new StackPanel
-        {
-            Children = { kind, devices, location, streamField, cameraDirectoryAttribution, preview, status, image },
-        };
-        fields.Bind(StackPanel.SpacingProperty, fields.GetResourceObservable("SkySpaceSm"));
-        image.Bind(Layoutable.MaxHeightProperty, fields.GetResourceObservable("SkyCapturePreviewHeight"));
         var loadingDirectory = false;
         streamLocation.DropDownOpening += async (_, _) =>
         {
