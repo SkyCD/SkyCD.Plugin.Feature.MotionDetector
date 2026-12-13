@@ -5,8 +5,11 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Media;
+using Avalonia.Threading;
 using SkyCD.Plugin.Feature.MotionDetector.Capture;
 using SkyCD.Plugin.Feature.MotionDetector.Configuration;
 using SkyCD.Plugin.Feature.MotionDetector.Detectors;
@@ -22,6 +25,7 @@ using SkyCD.SDK.Capabilities.Logging;
 using SkyCD.SDK.Capabilities.Ui;
 using SkyCD.SDK.Localization;
 using SkyCD.UI.Localization;
+using SkyCD.UI.Dialogs;
 using SkyCD.SDK.Services;
 
 namespace SkyCD.Plugin.Feature.MotionDetector;
@@ -35,17 +39,15 @@ public sealed partial class MotionDetectorPlugin : ILiveSource, IHasSecretProper
 {
     private readonly ITranslationProvider text;
     private readonly ICatalogService? catalog;
-    private readonly IHostDialogService? dialogApi;
     private readonly ILogger? logger;
     private readonly IPluginDatabaseService? storage;
 
     public MotionDetectorPlugin(ICatalogService? catalog = null, ITranslationProvider? translations = null,
-    IHostDialogService? dialogApi = null, ILogger? logger = null,
+        ILogger? logger = null,
     IPluginDatabaseService? storage = null, ITranslationRegistry? registry = null)
     {
         text = translations ?? new ScopedTranslationProvider(MotionDetectorKeys.Text);
         this.catalog = catalog;
-        this.dialogApi = dialogApi;
         this.logger = logger;
         this.storage = storage;
         registry?.RegisterCatalog(Catalogs);
@@ -66,7 +68,8 @@ public sealed partial class MotionDetectorPlugin : ILiveSource, IHasSecretProper
 
     private async Task ShowDiskFullAsync(string destination)
     {
-        if (dialogApi is not { } dialog || Interlocked.Exchange(ref diskFullDialogOpen, 1) != 0)
+        if (Application.Current?.ApplicationLifetime is not IClassicDesktopStyleApplicationLifetime ||
+            Interlocked.Exchange(ref diskFullDialogOpen, 1) != 0)
         {
             return;
         }
@@ -74,8 +77,9 @@ public sealed partial class MotionDetectorPlugin : ILiveSource, IHasSecretProper
         try
         {
             var localizer = text;
-            await dialog.AskAsync(new QuestionRequest(localizer.Get(MotionDetectorKeys.DiskFullTitle),
-                localizer.Format(MotionDetectorKeys.DiskFull, destination), QuestionButtons.Ok)).ConfigureAwait(false);
+            await Dispatcher.UIThread.InvokeAsync(() => QuestionDialog.AskAsync(
+                localizer.Get(MotionDetectorKeys.DiskFullTitle), localizer.Format(MotionDetectorKeys.DiskFull, destination),
+                QuestionButtons.Ok, icon: QuestionIcon.Information)).ConfigureAwait(false);
         }
         catch (Exception exception)
         {
