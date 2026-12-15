@@ -839,6 +839,8 @@ public sealed class MotionDetectorTests
             return ImportedFrame.Task;
         }
 
+        public IQueryable<CatalogRecord> QueryDocuments() => Array.Empty<CatalogRecord>().AsQueryable();
+
         public IAsyncEnumerable<CatalogRecord> ReadDocumentsAsync(CancellationToken cancellationToken = default) =>
             AsyncEnumerable.Empty<CatalogRecord>();
 
