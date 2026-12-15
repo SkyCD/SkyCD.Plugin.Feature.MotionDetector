@@ -76,3 +76,5 @@ jobs:
           path: _site
       - uses: actions/deploy-pages@v5
         id: deployment
+      min-host-version: '3.0.3'
+      min-host-version-since: '3.0.8'

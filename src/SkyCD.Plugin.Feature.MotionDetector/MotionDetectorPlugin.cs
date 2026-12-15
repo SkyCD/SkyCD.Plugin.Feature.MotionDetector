@@ -37,20 +37,26 @@ namespace SkyCD.Plugin.Feature.MotionDetector;
 public sealed partial class MotionDetectorPlugin : ILiveSource, IHasSecretProperties,
     IPluginConfigurationCapability
 {
-    private readonly ITranslationProvider text;
+    private readonly ITranslationService? text;
+
+    private string GetText(string key) => text?.Get(key) ?? MotionDetectorKeys.Text.Get(key);
+
+    private string FormatText(string key, params object[] arguments) =>
+        text?.Format(key, arguments) ?? MotionDetectorKeys.Text.Format(key, arguments);
+
     private readonly ICatalogService? catalog;
     private readonly ILogger? logger;
     private readonly IPluginDatabaseService? storage;
 
-    public MotionDetectorPlugin(ICatalogService? catalog = null, ITranslationProvider? translations = null,
+    public MotionDetectorPlugin(ICatalogService? catalog = null, ITranslationService? translations = null,
         ILogger? logger = null,
-    IPluginDatabaseService? storage = null, ITranslationRegistry? registry = null)
+    IPluginDatabaseService? storage = null)
     {
-        text = translations ?? new ScopedTranslationProvider(MotionDetectorKeys.Text);
+        text = translations;
         this.catalog = catalog;
         this.logger = logger;
         this.storage = storage;
-        registry?.RegisterCatalog(Catalogs);
+        translations?.RegisterCatalog(Catalogs);
     }
 
 
@@ -64,7 +70,7 @@ public sealed partial class MotionDetectorPlugin : ILiveSource, IHasSecretProper
     public string ProviderId => ProviderIdentifier;
 
     /// <inheritdoc />
-    public string DisplayName => text.Get(MotionDetectorKeys.ProviderName);
+    public string DisplayName => GetText(MotionDetectorKeys.ProviderName);
 
     private async Task ShowDiskFullAsync(string destination)
     {
@@ -76,9 +82,9 @@ public sealed partial class MotionDetectorPlugin : ILiveSource, IHasSecretProper
 
         try
         {
-            var localizer = text;
+
             await Dispatcher.UIThread.InvokeAsync(() => QuestionDialog.AskAsync(
-                localizer.Get(MotionDetectorKeys.DiskFullTitle), localizer.Format(MotionDetectorKeys.DiskFull, destination),
+                GetText(MotionDetectorKeys.DiskFullTitle), FormatText(MotionDetectorKeys.DiskFull, destination),
                 QuestionButtons.Ok, icon: QuestionIcon.Information)).ConfigureAwait(false);
         }
         catch (Exception exception)
@@ -140,7 +146,7 @@ public sealed partial class MotionDetectorPlugin : ILiveSource, IHasSecretProper
                                               or ArgumentException or NotSupportedException)
         {
             return SourceProbeResult.Unavailable(
-                text.Format(MotionDetectorKeys.DestinationMissing,
+                FormatText(MotionDetectorKeys.DestinationMissing,
                     configuration.DestinationFolder));
         }
 
@@ -246,5 +252,5 @@ public sealed partial class MotionDetectorPlugin : ILiveSource, IHasSecretProper
     /// <inheritdoc />
     private void Report(string message) => logger?.Log(PluginLogLevel.Information, message);
 
-    private string Get(string key) => text.Get(key);
+    private string Get(string key) => GetText(key);
 }
