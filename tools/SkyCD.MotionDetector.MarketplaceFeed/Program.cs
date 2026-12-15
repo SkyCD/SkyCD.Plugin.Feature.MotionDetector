@@ -40,7 +40,8 @@ foreach (var page in releases.RootElement.EnumerateArray())
             StringComparer.Ordinal);
         if (assets.TryGetValue($"{Package}.{version}.nupkg", out var universalUrl))
         {
-            packages[version] = (platforms.Values.ToArray(), universalUrl, "3.0.1");
+            var minHostVersion = version >= new Version(3, 0, 8) ? "3.0.3" : "3.0.1";
+            packages[version] = (platforms.Values.ToArray(), universalUrl, minHostVersion);
             continue;
         }
 
