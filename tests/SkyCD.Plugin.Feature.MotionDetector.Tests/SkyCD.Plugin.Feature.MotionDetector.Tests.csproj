@@ -19,7 +19,7 @@
     <ItemGroup>
         <PackageReference Include="SkyCD.SDK" Version="[$(SkyCdSdkVersion)]"/>
         <ProjectReference Include="../../src/SkyCD.Plugin.Feature.MotionDetector/SkyCD.Plugin.Feature.MotionDetector.csproj"/>
-        <PackageReference Include="SkyCD.UI.Components" Version="[0.1.0-alpha.14]" />
+        <PackageReference Include="SkyCD.UI.Components" Version="[0.1.0-alpha.16]" />
         <ProjectReference Include="$(SkyCDHostRoot)/tests/SkyCD.TestSupport/SkyCD.TestSupport.csproj"/>
     </ItemGroup>
 </Project>
