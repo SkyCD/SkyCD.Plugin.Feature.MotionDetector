@@ -1,4 +1,5 @@
 using SkyCD.SDK.Services;
+using SkyCD.SDK.Plugins;
 using SkyCD.SDK.Capabilities.Catalog;
 using System;
 using System.IO;
@@ -22,7 +23,7 @@ namespace SkyCD.Plugin.Feature.MotionDetector.Capture;
 /// physical destination folder and lets <see cref="DestinationWatcher"/> hand them to the catalog. The loop
 /// always runs on a worker task and waits between frames, so it never blocks the UI thread or busy-polls.
 /// </summary>
-internal sealed class CaptureSourceRunner : IDisposable
+internal sealed class CaptureSourceRunner : IBackgroundTask
 {
     private static readonly TimeSpan MinimumSaveInterval = TimeSpan.FromMilliseconds(200);
     private static readonly TimeSpan ReconnectDelay = TimeSpan.FromSeconds(3);
@@ -41,17 +42,14 @@ internal sealed class CaptureSourceRunner : IDisposable
     private readonly CaptureRetention retention;
     private readonly ILogger? logger;
     private bool diskFullReported;
-    private readonly CancellationTokenSource cancellation;
-    private readonly CancellationToken catalogToken;
+    private CancellationToken cancellation;
     private DestinationWatcher? watcher;
-    private Task? loop;
-    private int started;
     private string? lastReported;
 
     public CaptureSourceRunner(SourceConfiguration source, Func<SourceDetectorSettings> settings,
         ICatalogService catalog, ICatalogMediaToken token, Action<string> report,
         (double Latitude, double Longitude)? coordinates = null, CaptureOutputSettings? output = null,
-        Action<string>? reportDiskFull = null, CancellationToken catalogToken = default,
+        Action<string>? reportDiskFull = null,
         ILogger? logger = null)
     {
         this.source = source;
@@ -62,9 +60,7 @@ internal sealed class CaptureSourceRunner : IDisposable
         this.coordinates = coordinates;
         this.output = output ?? new CaptureOutputSettings();
         this.reportDiskFull = reportDiskFull;
-        this.catalogToken = catalogToken;
         this.logger = logger;
-        cancellation = CancellationTokenSource.CreateLinkedTokenSource(catalogToken);
         fileSourceId = Guid.TryParse(source.SourceId, out var id)
             ? id.ToString("N")
             : Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(source.SourceId)));
@@ -74,21 +70,18 @@ internal sealed class CaptureSourceRunner : IDisposable
             Path.Combine(captureDirectory, $".skycd-capture-{fileSourceId}"));
     }
 
-    public string SourceId => source.SourceId;
+    public int RescheduleInterval => 0;
 
-    public void Start()
+    public async Task RunAsync(CancellationToken cancellationToken)
     {
-        if (catalogToken.IsCancellationRequested || Interlocked.Exchange(ref started, 1) == 1)
-        {
-            return;
-        }
-
+        cancellationToken.ThrowIfCancellationRequested();
+        cancellation = cancellationToken;
         try
         {
             Directory.CreateDirectory(captureDirectory);
             CaptureRetention.EnsureRegularDirectory(captureDirectory);
             watcher = new DestinationWatcher(source, catalog, token, Report, coordinates, captureDirectory,
-                catalogToken, logger);
+                cancellationToken, logger);
         }
         catch (Exception exception) when (exception is System.IO.IOException or UnauthorizedAccessException
                                               or ArgumentException or NotSupportedException)
@@ -98,17 +91,31 @@ internal sealed class CaptureSourceRunner : IDisposable
                 ReportDiskFull();
             }
             logger?.Log(PluginLogLevel.Warning, "The capture output directory could not be opened.");
-            Interlocked.Exchange(ref started, 0);
             Report(MotionDetectorKeys.Text.Format(MotionDetectorKeys.DestinationMissing,
                 source.DestinationFolder));
             return;
         }
 
         logger?.Log(PluginLogLevel.Debug, "Starting a motion capture loop.");
-        loop = Task.Run(RunAsync);
+        try
+        {
+            await CaptureAsync().ConfigureAwait(false);
+        }
+        finally
+        {
+            if (watcher is { } running)
+            {
+                using (running)
+                {
+                    await running.CompleteAsync().ConfigureAwait(false);
+                }
+
+                watcher = null;
+            }
+        }
     }
 
-    private async Task RunAsync()
+    private async Task CaptureAsync()
     {
         try
         {
@@ -141,7 +148,7 @@ internal sealed class CaptureSourceRunner : IDisposable
         using var detector = DetectorCatalog.Create(detectorId, current.Parameters);
         while (!cancellation.IsCancellationRequested)
         {
-            if (!CaptureConnection.TryOpen(source, out var opened, out var error, cancellation.Token) || opened is null)
+            if (!CaptureConnection.TryOpen(source, out var opened, out var error, cancellation) || opened is null)
             {
                 Report(error ?? MotionDetectorKeys.Text.Get(MotionDetectorKeys.SourceOpenFailed));
                 await DelayAsync(retryDelay).ConfigureAwait(false);
@@ -179,7 +186,7 @@ internal sealed class CaptureSourceRunner : IDisposable
             while (!cancellation.IsCancellationRequested)
             {
                 var now = DateTimeOffset.UtcNow;
-                if (!opened.Read(frame, cancellation.Token) || frame.Empty())
+                if (!opened.Read(frame, cancellation) || frame.Empty())
                 {
                     Report(MotionDetectorKeys.Text.Get(MotionDetectorKeys.SourceStreamEnded));
                     return;
@@ -350,7 +357,7 @@ internal sealed class CaptureSourceRunner : IDisposable
     {
         try
         {
-            await Task.Delay(delay, cancellation.Token).ConfigureAwait(false);
+            await Task.Delay(delay, cancellation).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
         {
@@ -369,30 +376,4 @@ internal sealed class CaptureSourceRunner : IDisposable
         lastReported = message;
         report(message);
     }
-
-    public async Task StopAsync()
-    {
-        cancellation.Cancel();
-        try
-        {
-            if (loop is not null)
-            {
-                await loop.WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(false);
-            }
-        }
-        catch (Exception exception) when (exception is TimeoutException or OperationCanceledException)
-        {
-            // The worker releases the connection when the outstanding read returns.
-        }
-        finally
-        {
-            if (watcher is not null)
-            {
-                await watcher.CompleteAsync().ConfigureAwait(false);
-                watcher.Dispose();
-            }
-        }
-    }
-
-    public void Dispose() => cancellation.Dispose();
 }

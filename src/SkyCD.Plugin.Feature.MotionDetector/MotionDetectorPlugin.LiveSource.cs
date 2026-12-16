@@ -260,10 +260,10 @@ public sealed partial class MotionDetectorPlugin
         }));
     }
 
-    public Task RegisterAsync(CatalogRecord folder, ICatalogMediaToken token, CancellationToken cancellationToken)
+    public async Task RegisterAsync(CatalogRecord folder, ICatalogMediaToken token, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (catalog is null || folder.SourceType != SourceType ||
+        if (catalog is null || backgroundTasks is null || folder.SourceType != SourceType ||
             folder.Properties.GetValueOrDefault(SourceSettings) is not string encoded ||
             folder.Properties.GetValueOrDefault(CaptureRoot) is not string destination ||
             !Path.IsPathFullyQualified(destination) ||
@@ -283,36 +283,38 @@ public sealed partial class MotionDetectorPlugin
         var detectorId = settings.Detector.DetectorId ?? DetectorCatalog.FrameDifference;
         var detector = new SourceDetectorSettings(detectorId, DetectorCatalog.Normalize(detectorId, settings.Detector.Parameters));
         var source = new SourceConfiguration(folder.Id, settings.Kind, location, destination, folder.Name, folder.Name);
-        lock (gate)
+        await registrations.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
         {
             if (runners.ContainsKey(token))
             {
-                return Task.CompletedTask;
+                return;
             }
 
             var runner = new CaptureSourceRunner(source, () => detector, catalog, token, Report,
                 output: settings.Output, reportDiskFull: path => _ = ShowDiskFullAsync(path), logger: logger);
-            runners.Add(token, runner);
-            runner.Start();
+            runners.Add(token, await backgroundTasks.AttachAsync(runner, cancellationToken).ConfigureAwait(false));
         }
-
-        return Task.CompletedTask;
+        finally
+        {
+            registrations.Release();
+        }
     }
 
     public async Task UnregisterAsync(ICatalogMediaToken token, CancellationToken cancellationToken)
     {
-        CaptureSourceRunner? runner;
-        lock (gate)
+        await registrations.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
         {
-            runners.Remove(token, out runner);
-        }
-
-        if (runner is not null)
-        {
-            using (runner)
+            if (runners.TryGetValue(token, out var registration))
             {
-                await runner.StopAsync().ConfigureAwait(false);
+                await registration.DisposeAsync().ConfigureAwait(false);
+                runners.Remove(token);
             }
+        }
+        finally
+        {
+            registrations.Release();
         }
     }
 

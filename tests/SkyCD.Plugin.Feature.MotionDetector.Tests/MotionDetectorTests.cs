@@ -338,7 +338,7 @@ public sealed class MotionDetectorTests
             DestinationFolder = workspace.GetPath("captures-a")
         };
         var host = new FakeCatalog { OpenedCatalogPath = "catalog-a" };
-        var plugin = new MotionDetectorPlugin(host);
+        var plugin = new MotionDetectorPlugin(host, backgroundTasks: new TestBackgroundTasks());
         var detector = new SourceDetectorSettings(DetectorCatalog.FrameDifference,
             new Dictionary<string, double> { ["threshold"] = 40 });
         var output = new CaptureOutputSettings(RetentionGigabytes: 2m);
@@ -587,20 +587,13 @@ public sealed class MotionDetectorTests
         var source = new SourceConfiguration("runner", kind, location, workspace.Root, "Motion", "Motion");
         var host = new FakeCatalog { OpenedCatalogPath = "catalog" };
         var output = new CaptureOutputSettings(format);
-        using var runner = new CaptureSourceRunner(source, PluginStateStore.DefaultSettings, host, new FakeToken(), _ => { },
+        var runner = new CaptureSourceRunner(source, PluginStateStore.DefaultSettings, host, new FakeToken(), _ => { },
             coordinates: (0, 0), output: output);
-        runner.Start();
-        try
-        {
-            var final = await host.ImportedFrame.Task.WaitAsync(TimeSpan.FromSeconds(10));
-            Assert.EndsWith(output.Extension, final.Name, StringComparison.OrdinalIgnoreCase);
-            Assert.True(File.Exists(final.SourceFilePath));
-            Assert.False(File.Exists(Path.ChangeExtension(final.SourceFilePath, ".tmp")));
-        }
-        finally
-        {
-            await runner.StopAsync();
-        }
+        await using var registration = await new TestBackgroundTasks().AttachAsync(runner);
+        var final = await host.ImportedFrame.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.EndsWith(output.Extension, final.Name, StringComparison.OrdinalIgnoreCase);
+        Assert.True(File.Exists(final.SourceFilePath));
+        Assert.False(File.Exists(Path.ChangeExtension(final.SourceFilePath, ".tmp")));
     }
 
     public static IEnumerable<object[]> FileAndStreamOutputs =>

@@ -47,23 +47,25 @@ public sealed partial class MotionDetectorPlugin : ILiveSource, IHasSecretProper
     private readonly ICatalogService? catalog;
     private readonly ILogger? logger;
     private readonly IPluginDatabaseService? storage;
+    private readonly IBackgroundTaskService? backgroundTasks;
 
     public MotionDetectorPlugin(ICatalogService? catalog = null, ITranslationService? translations = null,
         ILogger? logger = null,
-    IPluginDatabaseService? storage = null)
+        IPluginDatabaseService? storage = null, IBackgroundTaskService? backgroundTasks = null)
     {
         text = translations;
         this.catalog = catalog;
         this.logger = logger;
         this.storage = storage;
+        this.backgroundTasks = backgroundTasks;
         translations?.RegisterCatalog(Catalogs);
     }
 
 
     private const string ProviderIdentifier = "motion-detector";
 
-    private readonly object gate = new();
-    private readonly Dictionary<ICatalogMediaToken, CaptureSourceRunner> runners = new(ReferenceEqualityComparer.Instance);
+    private readonly SemaphoreSlim registrations = new(1, 1);
+    private readonly Dictionary<ICatalogMediaToken, IAsyncDisposable> runners = new(ReferenceEqualityComparer.Instance);
     private int diskFullDialogOpen;
 
     /// <inheritdoc />
