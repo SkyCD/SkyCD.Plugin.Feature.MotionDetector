@@ -12,15 +12,19 @@ var dotnet = Environment.GetEnvironmentVariable("DOTNET_HOST_PATH")
         .Select(directory => Path.Combine(directory, "dotnet")).First(File.Exists);
 var tool = Path.Combine(root, "tools/SkyCD.MotionDetector.CheckPackage/bin/Release/net10.0/SkyCD.MotionDetector.CheckPackage.dll");
 await Execute(dotnet, ["build", "tools/SkyCD.MotionDetector.CheckPackage", "-c", "Release", "--verbosity", "quiet"], root);
+var feedTool = Path.Combine(root, "tools/SkyCD.MotionDetector.MarketplaceFeed/bin/Release/net10.0/SkyCD.MotionDetector.MarketplaceFeed.dll");
+await Execute(dotnet, ["build", "tools/SkyCD.MotionDetector.MarketplaceFeed", "-c", "Release", "--verbosity", "quiet"], root);
 var count = 0;
-foreach (var scenario in new[] { "success", "retry", "invalid-tag", "leading-zero-tag", "major-tag", "preview-tag", "ancestor", "draft", "prerelease", "identity", "payload", "host-digest-mismatch", "registry-mismatch", "registry-unreadable", "untrusted-resource" })
+foreach (var scenario in new[] { "success", "retry", "alpha-tag", "invalid-tag", "leading-zero-tag", "major-tag", "preview-tag", "ancestor", "draft", "prerelease", "identity", "payload", "host-digest-mismatch", "registry-mismatch", "registry-unreadable", "untrusted-resource" })
 {
     var workspace = Path.Combine(Path.GetTempPath(), "motion-release-tools-" + Guid.NewGuid().ToString("N"));
     Directory.CreateDirectory(workspace);
+    var runTag = scenario == "alpha-tag" ? "v3.0.2-alpha.1" : "v3.0.2";
+    var runVersion = runTag[1..];
     try
     {
         var package = Path.Combine(workspace, "asset.nupkg");
-        WritePackage(package, scenario == "identity" ? "3.0.1" : "3.0.2", scenario != "payload");
+        WritePackage(package, scenario == "identity" ? "3.0.1" : runVersion, scenario != "payload");
         var registry = Path.Combine(workspace, "registry.nupkg");
         File.Copy(package, registry);
         if (scenario == "registry-mismatch")
@@ -35,26 +39,26 @@ foreach (var scenario in new[] { "success", "retry", "invalid-tag", "leading-zer
             } }
         }));
         var release = Path.Combine(workspace, "release.json");
-        File.WriteAllText(release, JsonSerializer.Serialize(new { tagName = "v3.0.2", isDraft = scenario == "draft", isPrerelease = scenario == "prerelease" }));
+        File.WriteAllText(release, JsonSerializer.Serialize(new { tagName = runTag, isDraft = scenario == "draft", isPrerelease = scenario == "prerelease" }));
         var bin = Path.Combine(workspace, "bin");
         Directory.CreateDirectory(bin);
         WriteCommand("git", """
             if [[ "$1" == fetch ]]; then
-              [[ "$*" == *'+refs/tags/v3.0.2:refs/tags/v3.0.2'* ]]
+              [[ "$*" == *'+refs/tags/__TAG__:refs/tags/__TAG__'* ]]
             elif [[ "$1" == merge-base ]]; then
-              [[ "$*" == *'--is-ancestor v3.0.2^{commit} origin/main'* ]] || exit 99
+              [[ "$*" == *'--is-ancestor __TAG__^{commit} origin/main'* ]] || exit 99
               [[ "$TEST_SCENARIO" != ancestor ]]
             else exit 99; fi
-            """);
+            """.Replace("__TAG__", runTag));
         WriteCommand("gh", """
-            [[ "$1" == release && "$3" == v3.0.2 ]] || exit 99
+            [[ "$1" == release && "$3" == __TAG__ ]] || exit 99
             [[ "$*" == *'--repo SkyCD/SkyCD.Plugin.Feature.MotionDetector'* ]] || exit 99
             if [[ "$2" == view ]]; then cat "$TEST_RELEASE";
             elif [[ "$2" == download ]]; then
-              [[ "$*" == *'--pattern SkyCD.Plugin.Feature.MotionDetector.3.0.2.nupkg'* ]] || exit 99
-              cp "$TEST_PACKAGE" "${@: -1}/SkyCD.Plugin.Feature.MotionDetector.3.0.2.nupkg"
+              [[ "$*" == *'--pattern SkyCD.Plugin.Feature.MotionDetector.__VERSION__.nupkg'* ]] || exit 99
+              cp "$TEST_PACKAGE" "${@: -1}/SkyCD.Plugin.Feature.MotionDetector.__VERSION__.nupkg"
             else exit 99; fi
-            """);
+            """.Replace("__TAG__", runTag).Replace("__VERSION__", runVersion));
         WriteCommand("dotnet", """
             if [[ "$1 $2" == 'nuget push' ]]; then
               [[ "$*" == *'--skip-duplicate'* && "$*" == *'--source https://nuget.pkg.github.com/SkyCD/index.json'* ]] || exit 99
@@ -72,9 +76,9 @@ foreach (var scenario in new[] { "success", "retry", "invalid-tag", "leading-zer
               url="$1"; shift
             done
             if [[ "$url" == 'https://nuget.pkg.github.com/SkyCD/index.json' ]]; then cp "$TEST_INDEX" "$destination";
-            elif [[ "$url" == 'https://nuget.pkg.github.com/SkyCD/download/skycd.plugin.feature.motiondetector/3.0.2/skycd.plugin.feature.motiondetector.3.0.2.nupkg' ]]; then cp "$TEST_REGISTRY" "$destination";
+            elif [[ "$url" == 'https://nuget.pkg.github.com/SkyCD/download/skycd.plugin.feature.motiondetector/__VERSION__/skycd.plugin.feature.motiondetector.__VERSION__.nupkg' ]]; then cp "$TEST_REGISTRY" "$destination";
             else exit 99; fi
-            """);
+            """.Replace("__VERSION__", runVersion));
         var log = Path.Combine(workspace, "push.log");
         var environment = new Dictionary<string, string>
         {
@@ -92,17 +96,17 @@ foreach (var scenario in new[] { "success", "retry", "invalid-tag", "leading-zer
             ["VALIDATED_PACKAGE_SHA256"] = scenario == "host-digest-mismatch" ? new string('0', 64) :
                 Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(package)))
         };
-        var successful = scenario is "success" or "retry";
+        var tag = scenario switch
+        {
+            "invalid-tag" => "v3.0.2;bad",
+            "leading-zero-tag" => "v3.00.2",
+            "major-tag" => "v2.0.2",
+            "preview-tag" => "v3.0.2-preview",
+            _ => runTag,
+        };
+        var successful = scenario is "success" or "retry" or "alpha-tag";
         for (var attempt = 0; attempt < (scenario == "retry" ? 2 : 1); attempt++)
         {
-            var tag = scenario switch
-            {
-                "invalid-tag" => "v3.0.2;bad",
-                "leading-zero-tag" => "v3.00.2",
-                "major-tag" => "v2.0.2",
-                "preview-tag" => "v3.0.2-preview",
-                _ => "v3.0.2"
-            };
             var result = await Execute("bash", ["tools/scripts/mirror-package.sh", tag], root, environment, false);
             Assert((result.ExitCode == 0) == successful, scenario + ": " + result.Output);
             Assert(!result.Output.Contains("test-token", StringComparison.Ordinal), "Credentials appeared in command output.");
@@ -126,6 +130,48 @@ foreach (var scenario in new[] { "success", "retry", "invalid-tag", "leading-zer
             if (!OperatingSystem.IsWindows())
                 File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
         }
+    }
+    finally { Directory.Delete(workspace, true); }
+}
+
+{
+    var workspace = Path.Combine(Path.GetTempPath(), "motion-release-tools-" + Guid.NewGuid().ToString("N"));
+    Directory.CreateDirectory(workspace);
+    try
+    {
+        var releasesPath = Path.Combine(workspace, "releases.json");
+        File.WriteAllText(releasesPath, JsonSerializer.Serialize(new[]
+        {
+            new[]
+            {
+                FeedRelease("v3.0.0", assetVersions: ["3.0.0.1", "3.0.0.3", "3.0.0.6"]),
+                FeedRelease("v3.0.8", assetVersions: ["3.0.8"]),
+                FeedRelease("v3.0.0-alpha.10", assetVersions: ["3.0.0-alpha.10"]),
+                FeedRelease("v3.0.9", draft: true, assetVersions: ["3.0.9"]),
+                FeedRelease("v3.0.2-preview", assetVersions: ["3.0.2-preview"]),
+                FeedRelease("v3.0.7", prerelease: true, assetVersions: ["3.0.7"]),
+            },
+        }));
+        var site = Path.Combine(workspace, "_site");
+        var result = await Execute(dotnet, [feedTool, releasesPath, site, "https://feed.example.invalid"], root);
+        Assert(result.ExitCode == 0, "Feed tool failed: " + result.Output);
+        using var registration = JsonDocument.Parse(File.ReadAllText(Path.Combine(site, "registration", "skycd.plugin.feature.motiondetector", "index.json")));
+        var items = registration.RootElement.GetProperty("items")[0].GetProperty("items").EnumerateArray().ToArray();
+        var feedVersions = items.Select(item => item.GetProperty("catalogEntry").GetProperty("version").GetString()!).ToArray();
+        Assert(feedVersions.SequenceEqual(new[] { "3.0.0-alpha.10", "3.0.0.1", "3.0.0.3", "3.0.0.6", "3.0.8" }),
+            "Unexpected feed order: " + string.Join(",", feedVersions));
+        Assert(items[0].GetProperty("packageContent").GetString()!.EndsWith("SkyCD.Plugin.Feature.MotionDetector.3.0.0-alpha.10.nupkg", StringComparison.Ordinal), "Prerelease asset URL is missing.");
+        Assert(items[^1].GetProperty("packageContent").GetString()!.EndsWith("SkyCD.Plugin.Feature.MotionDetector.3.0.8.nupkg", StringComparison.Ordinal), "Universal asset URL is missing.");
+        using var plugins = JsonDocument.Parse(File.ReadAllText(Path.Combine(site, "plugins.json")));
+        var pluginReleases = plugins.RootElement.GetProperty("packages")[0].GetProperty("releases").EnumerateArray().ToArray();
+        Assert(pluginReleases.Length == 5, "Unexpected plugins.json release count: " + pluginReleases.Length);
+        Assert(pluginReleases[0].GetProperty("version").GetString() == "3.0.8" && pluginReleases[0].GetProperty("minHostVersion").GetString() == "3.0.3", "Latest plugins.json entry is wrong.");
+        Assert(pluginReleases[^1].GetProperty("version").GetString() == "3.0.0-alpha.10" && pluginReleases[^1].GetProperty("minHostVersion").GetString() == "3.0.1", "Prerelease plugins.json entry is wrong.");
+        Assert(pluginReleases[^1].GetProperty("platforms").GetArrayLength() == 3, "Prerelease entry lost its platform list.");
+        var legacy = pluginReleases.Single(entry => entry.GetProperty("version").GetString() == "3.0.0.1");
+        Assert(legacy.GetProperty("minHostVersion").GetString() == "3.0.0" && legacy.GetProperty("platforms").GetArrayLength() == 1, "Legacy plugins.json entry is wrong.");
+        Console.WriteLine("PASS feed tool: prerelease and legacy layouts");
+        count++;
     }
     finally { Directory.Delete(workspace, true); }
 }
@@ -211,3 +257,15 @@ static void WritePackage(string path, string version, bool backend)
         writer.Write(content);
     }
 }
+
+static object FeedRelease(string tag, bool draft = false, bool prerelease = false, params string[] assetVersions) => new
+{
+    tag_name = tag,
+    draft,
+    prerelease,
+    assets = assetVersions.Select(version => new
+    {
+        name = "SkyCD.Plugin.Feature.MotionDetector." + version + ".nupkg",
+        browser_download_url = $"https://github.com/SkyCD/SkyCD.Plugin.Feature.MotionDetector/releases/download/{tag}/SkyCD.Plugin.Feature.MotionDetector.{version}.nupkg",
+    }).ToArray(),
+};
