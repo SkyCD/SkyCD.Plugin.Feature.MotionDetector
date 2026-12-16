@@ -41,15 +41,15 @@ SkyCD GitHub Packages NuGet feed.
 
 ## Usage
 
-Open a catalog first — motion sources need one to store their configuration.
+Open a catalog first. Motion sources need one to store their configuration.
 
 1. Choose **Add** (F2) on the main toolbar to open **Add To List**, then pick **Capture**.
 2. Type a **Name** for the source, for example `Front door`.
 3. When more than one capture plugin is enabled, choose **Motion detector** in the **Plugin** list.
 4. Pick a **Source type**:
-   - **Local device** — choose a camera from the device list.
-   - **File** — browse to a video file on disk.
-   - **Stream URL** — paste an absolute address, or open the example list for a ready-made test stream.
+   - **Local device**: choose a camera from the device list.
+   - **File**: browse to a video file on disk.
+   - **Stream URL**: paste an absolute address, or open the example list for a ready-made test stream.
 5. Press **Preview** to check that the source delivers frames. The button turns into **Stop preview**,
    and the annotated frame shows what the selected detector considers motion.
 6. Set the **Destination folder** for the captures. Captured frames are written here and added to
@@ -76,11 +76,11 @@ reports that the settings are unavailable.
 
 Detectors fall into three groups:
 
-- **Background subtraction** — frame difference, running average, MOG2 and KNN. Tune the pixel
+- **Background subtraction**: frame difference, running average, MOG2 and KNN. Tune the pixel
   threshold, the changed-area percentage and, for the adaptive models, the learning rate and history.
-- **Flow and shape** — Farnebäck optical flow, edge change ratio, perceptual difference, blob
+- **Flow and shape**: Farnebäck optical flow, edge change ratio, perceptual difference, blob
   tracking and silhouette analysis.
-- **Object detection** — NanoDet-based object tracking, and person-or-vehicle detection that
+- **Object detection**: NanoDet-based object tracking, and person-or-vehicle detection that
   captures only when a person or vehicle is visible. Both take a minimum confidence percentage.
 
 **Perceptual difference** is the cheapest option for low-CPU cameras; **MOG2** and **KNN** are the
