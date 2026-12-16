@@ -2,9 +2,9 @@
 # Mirror the canonical release asset; never rebuild, repack, or overwrite it.
 set -euo pipefail
 
-tag=${1:?Usage: mirror-package.sh v3.MINOR.PATCH}
-if [[ ! "$tag" =~ ^v3\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
-  echo 'Expected a canonical v3.MINOR.PATCH release tag.' >&2
+tag=${1:?Usage: mirror-package.sh v3.MINOR.PATCH[-alpha.N]}
+if [[ ! "$tag" =~ ^v3\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-alpha\.(0|[1-9][0-9]*))?$ ]]; then
+  echo 'Expected a canonical v3.MINOR.PATCH or v3.MINOR.PATCH-alpha.N release tag.' >&2
   exit 1
 fi
 : "${GITHUB_REPOSITORY:?GITHUB_REPOSITORY is required}"
