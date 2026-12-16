@@ -50,7 +50,7 @@ public sealed partial class MotionDetectorPlugin : ILiveSource, IHasSecretProper
 
     public MotionDetectorPlugin(ICatalogService? catalog = null, ITranslationService? translations = null,
         ILogger? logger = null,
-    IPluginDatabaseService? storage = null)
+        IPluginDatabaseService? storage = null)
     {
         text = translations;
         this.catalog = catalog;
@@ -62,8 +62,6 @@ public sealed partial class MotionDetectorPlugin : ILiveSource, IHasSecretProper
 
     private const string ProviderIdentifier = "motion-detector";
 
-    private readonly object gate = new();
-    private readonly Dictionary<ICatalogMediaToken, CaptureSourceRunner> runners = new(ReferenceEqualityComparer.Instance);
     private int diskFullDialogOpen;
 
     /// <inheritdoc />

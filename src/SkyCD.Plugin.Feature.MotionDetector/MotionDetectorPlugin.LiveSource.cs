@@ -1,3 +1,4 @@
+using SkyCD.SDK.Plugins;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -263,6 +264,13 @@ public sealed partial class MotionDetectorPlugin
     public Task RegisterAsync(CatalogRecord folder, ICatalogMediaToken token, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        return Task.CompletedTask;
+    }
+
+    public Task UnregisterAsync(ICatalogMediaToken token, CancellationToken cancellationToken) => Task.CompletedTask;
+
+    public IReadOnlyList<IBackgroundTask> CreateBackgroundTasks(CatalogRecord folder, ICatalogMediaToken token)
+    {
         if (catalog is null || folder.SourceType != SourceType ||
             folder.Properties.GetValueOrDefault(SourceSettings) is not string encoded ||
             folder.Properties.GetValueOrDefault(CaptureRoot) is not string destination ||
@@ -283,37 +291,8 @@ public sealed partial class MotionDetectorPlugin
         var detectorId = settings.Detector.DetectorId ?? DetectorCatalog.FrameDifference;
         var detector = new SourceDetectorSettings(detectorId, DetectorCatalog.Normalize(detectorId, settings.Detector.Parameters));
         var source = new SourceConfiguration(folder.Id, settings.Kind, location, destination, folder.Name, folder.Name);
-        lock (gate)
-        {
-            if (runners.ContainsKey(token))
-            {
-                return Task.CompletedTask;
-            }
-
-            var runner = new CaptureSourceRunner(source, () => detector, catalog, token, Report,
-                output: settings.Output, reportDiskFull: path => _ = ShowDiskFullAsync(path), logger: logger);
-            runners.Add(token, runner);
-            runner.Start();
-        }
-
-        return Task.CompletedTask;
-    }
-
-    public async Task UnregisterAsync(ICatalogMediaToken token, CancellationToken cancellationToken)
-    {
-        CaptureSourceRunner? runner;
-        lock (gate)
-        {
-            runners.Remove(token, out runner);
-        }
-
-        if (runner is not null)
-        {
-            using (runner)
-            {
-                await runner.StopAsync().ConfigureAwait(false);
-            }
-        }
+        return [new CaptureSourceRunner(source, () => detector, catalog, token, Report,
+            output: settings.Output, reportDiskFull: path => _ = ShowDiskFullAsync(path), logger: logger)];
     }
 
     private sealed record CaptureFolderSettings(string Kind, string? Location, SourceDetectorSettings Detector,

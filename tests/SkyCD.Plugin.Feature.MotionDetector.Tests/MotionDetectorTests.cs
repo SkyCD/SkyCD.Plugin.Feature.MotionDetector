@@ -360,26 +360,26 @@ public sealed class MotionDetectorTests
         var first = new FakeToken();
         var second = new FakeToken();
 
-        try
+        await plugin.RegisterAsync(folder, first, CancellationToken.None);
+        await using (await TestBackgroundTasks.AttachAsync(Assert.Single(plugin.CreateBackgroundTasks(folder, first))))
         {
-            await plugin.RegisterAsync(folder, first, CancellationToken.None);
             await host.ImportedFrame.Task.WaitAsync(TimeSpan.FromSeconds(10));
             Assert.Same(first, host.LastToken);
+        }
 
-            await plugin.UnregisterAsync(first, CancellationToken.None);
-            var next = host.NextFrame();
-            var idle = Task.Delay(1500);
-            Assert.Same(idle, await Task.WhenAny(next, idle));
+        await plugin.UnregisterAsync(first, CancellationToken.None);
+        var next = host.NextFrame();
+        var idle = Task.Delay(1500);
+        Assert.Same(idle, await Task.WhenAny(next, idle));
 
-            await plugin.RegisterAsync(folder, second, CancellationToken.None);
+        await plugin.RegisterAsync(folder, second, CancellationToken.None);
+        await using (await TestBackgroundTasks.AttachAsync(Assert.Single(plugin.CreateBackgroundTasks(folder, second))))
+        {
             await next.WaitAsync(TimeSpan.FromSeconds(10));
             Assert.Same(second, host.LastToken);
         }
-        finally
-        {
-            await plugin.UnregisterAsync(first, CancellationToken.None);
-            await plugin.UnregisterAsync(second, CancellationToken.None);
-        }
+
+        await plugin.UnregisterAsync(second, CancellationToken.None);
     }
 
     [Fact]
@@ -587,20 +587,13 @@ public sealed class MotionDetectorTests
         var source = new SourceConfiguration("runner", kind, location, workspace.Root, "Motion", "Motion");
         var host = new FakeCatalog { OpenedCatalogPath = "catalog" };
         var output = new CaptureOutputSettings(format);
-        using var runner = new CaptureSourceRunner(source, PluginStateStore.DefaultSettings, host, new FakeToken(), _ => { },
+        var runner = new CaptureSourceRunner(source, PluginStateStore.DefaultSettings, host, new FakeToken(), _ => { },
             coordinates: (0, 0), output: output);
-        runner.Start();
-        try
-        {
-            var final = await host.ImportedFrame.Task.WaitAsync(TimeSpan.FromSeconds(10));
-            Assert.EndsWith(output.Extension, final.Name, StringComparison.OrdinalIgnoreCase);
-            Assert.True(File.Exists(final.SourceFilePath));
-            Assert.False(File.Exists(Path.ChangeExtension(final.SourceFilePath, ".tmp")));
-        }
-        finally
-        {
-            await runner.StopAsync();
-        }
+        await using var registration = await TestBackgroundTasks.AttachAsync(runner);
+        var final = await host.ImportedFrame.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.EndsWith(output.Extension, final.Name, StringComparison.OrdinalIgnoreCase);
+        Assert.True(File.Exists(final.SourceFilePath));
+        Assert.False(File.Exists(Path.ChangeExtension(final.SourceFilePath, ".tmp")));
     }
 
     public static IEnumerable<object[]> FileAndStreamOutputs =>
