@@ -338,7 +338,7 @@ public sealed class MotionDetectorTests
             DestinationFolder = workspace.GetPath("captures-a")
         };
         var host = new FakeCatalog { OpenedCatalogPath = "catalog-a" };
-        var plugin = new MotionDetectorPlugin(host, backgroundTasks: new TestBackgroundTasks());
+        var plugin = new MotionDetectorPlugin(host);
         var detector = new SourceDetectorSettings(DetectorCatalog.FrameDifference,
             new Dictionary<string, double> { ["threshold"] = 40 });
         var output = new CaptureOutputSettings(RetentionGigabytes: 2m);
@@ -360,26 +360,26 @@ public sealed class MotionDetectorTests
         var first = new FakeToken();
         var second = new FakeToken();
 
-        try
+        await plugin.RegisterAsync(folder, first, CancellationToken.None);
+        await using (await TestBackgroundTasks.AttachAsync(Assert.Single(plugin.CreateBackgroundTasks(folder, first))))
         {
-            await plugin.RegisterAsync(folder, first, CancellationToken.None);
             await host.ImportedFrame.Task.WaitAsync(TimeSpan.FromSeconds(10));
             Assert.Same(first, host.LastToken);
+        }
 
-            await plugin.UnregisterAsync(first, CancellationToken.None);
-            var next = host.NextFrame();
-            var idle = Task.Delay(1500);
-            Assert.Same(idle, await Task.WhenAny(next, idle));
+        await plugin.UnregisterAsync(first, CancellationToken.None);
+        var next = host.NextFrame();
+        var idle = Task.Delay(1500);
+        Assert.Same(idle, await Task.WhenAny(next, idle));
 
-            await plugin.RegisterAsync(folder, second, CancellationToken.None);
+        await plugin.RegisterAsync(folder, second, CancellationToken.None);
+        await using (await TestBackgroundTasks.AttachAsync(Assert.Single(plugin.CreateBackgroundTasks(folder, second))))
+        {
             await next.WaitAsync(TimeSpan.FromSeconds(10));
             Assert.Same(second, host.LastToken);
         }
-        finally
-        {
-            await plugin.UnregisterAsync(first, CancellationToken.None);
-            await plugin.UnregisterAsync(second, CancellationToken.None);
-        }
+
+        await plugin.UnregisterAsync(second, CancellationToken.None);
     }
 
     [Fact]
@@ -589,7 +589,7 @@ public sealed class MotionDetectorTests
         var output = new CaptureOutputSettings(format);
         var runner = new CaptureSourceRunner(source, PluginStateStore.DefaultSettings, host, new FakeToken(), _ => { },
             coordinates: (0, 0), output: output);
-        await using var registration = await new TestBackgroundTasks().AttachAsync(runner);
+        await using var registration = await TestBackgroundTasks.AttachAsync(runner);
         var final = await host.ImportedFrame.Task.WaitAsync(TimeSpan.FromSeconds(10));
         Assert.EndsWith(output.Extension, final.Name, StringComparison.OrdinalIgnoreCase);
         Assert.True(File.Exists(final.SourceFilePath));

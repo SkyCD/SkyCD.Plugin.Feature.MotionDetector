@@ -2,13 +2,12 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.SDK.Plugins;
-using SkyCD.SDK.Services;
 
 namespace SkyCD.Plugin.Feature.MotionDetector.Tests;
 
-internal sealed class TestBackgroundTasks : IBackgroundTaskService
+internal static class TestBackgroundTasks
 {
-    public Task<IAsyncDisposable> AttachAsync(IBackgroundTask task, CancellationToken cancellationToken = default)
+    public static Task<IAsyncDisposable> AttachAsync(IBackgroundTask task, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
         var lifetime = new CancellationTokenSource();
