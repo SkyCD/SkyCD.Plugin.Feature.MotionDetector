@@ -941,7 +941,7 @@
       "skycd.testsupport": {
         "type": "Project",
         "dependencies": {
-          "SkyCD.SDK": "[3.0.0-alpha.85, 3.0.0-alpha.85]",
+          "SkyCD.SDK": "[3.0.0-alpha.86, 3.0.0-alpha.86]",
           "SkyCD.Testing": "[3.0.0-alpha.3, 3.0.0-alpha.3]"
         }
       }
