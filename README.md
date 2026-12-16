@@ -1,26 +1,113 @@
-# SkyCD Motion Detector
+[![License](https://img.shields.io/github/license/SkyCD/SkyCD.Plugin.Feature.MotionDetector?style=flat-square)](LICENSE)
+[![Latest release](https://img.shields.io/github/v/release/SkyCD/SkyCD.Plugin.Feature.MotionDetector?style=flat-square)](https://github.com/SkyCD/SkyCD.Plugin.Feature.MotionDetector/releases)
+[![Build status](https://img.shields.io/github/actions/workflow/status/SkyCD/SkyCD.Plugin.Feature.MotionDetector/plugin.yml?branch=main&style=flat-square)](https://github.com/SkyCD/SkyCD.Plugin.Feature.MotionDetector/actions/workflows/plugin.yml?branch=main)
+[![Downloads](https://img.shields.io/github/downloads/SkyCD/SkyCD.Plugin.Feature.MotionDetector/total?style=flat-square)](https://github.com/SkyCD/SkyCD.Plugin.Feature.MotionDetector/releases)
+[![SkyCD v3.0+](https://img.shields.io/badge/SkyCD-v3.0%2B-blue?style=flat-square)](https://github.com/SkyCD/SkyCD/releases)
 
-Motion Detector adds local cameras, video files, and network streams to SkyCD's **Add To List → Capture** page. It records motion events as images or video, embeds source metadata, and can pause or prune each source independently. Options and capture strings are available in English and Lithuanian.
+# Motion Detector
 
-Each capture folder stores its source and detector configuration. The detector and output settings in Options supply defaults for new folders. SkyCD registers folders on open or resume and revokes their capture tokens on pause or close. Only finalized files enter the catalog.
+Motion Detector watches a camera, a video file, or a network stream and saves a picture or a
+video clip whenever something moves. You point it at one source, choose a folder for the
+captures, and SkyCD adds every finished file to your catalog as it arrives. Eleven detection
+algorithms are built in, from a cheap pixel comparison that suits a busy machine to object
+detection that fires only when a person or a vehicle appears. Interface strings ship in English
+and Lithuanian and follow the SkyCD language setting.
 
-Install **Motion Detector** from the SkyCD marketplace. New releases provide one package containing Windows x64, Linux x64, and macOS on Apple silicon runtimes. Universal packages require SkyCD 3.0.1 or later with the expanded marketplace package limits (320 MiB download, 640 MiB extracted, 128 MiB per file). Earlier platform-specific packages remain in the feed for older hosts. The package version matches its release tag; the native loader selects the runtime for the current process architecture. Windows ARM64, Linux ARM64, and Intel macOS require further runtime verification before publication. Recording uses bundled libraries and runs in-process.
+![Motion detector settings page showing the detector list, output type, file format and storage limit](.github/images/SkyCD.Plugin.Feature.MotionDetector-options.png)
 
-## Build and test
+## Installation
 
-Use the .NET 10 SDK and a SkyCD checkout that includes the capture UI contracts. The default checkout location is `.host/SkyCD`. Set `SkyCDHostRoot` to use an existing checkout.
+### From the SkyCD marketplace (recommended)
 
-```sh
-git clone https://github.com/SkyCD/SkyCD.git .host/SkyCD
-git -C .host/SkyCD checkout main
-dotnet restore --locked-mode
-dotnet test -c Release --no-restore
-```
+1. Open SkyCD and go to **Options → Plugins**.
+2. Search for "Motion Detector" in the marketplace and choose **Install**.
+3. SkyCD activates the plugin; restart is not required.
 
-Run release-tooling regressions independently on Linux with `dotnet run --project tests/SkyCD.MotionDetector.ReleaseTools.Tests -c Release`. These tests use mock service commands and never publish packages.
+### Manual installation
 
-The SDK package is restored from the SkyCD GitHub Packages feed. Supply credentials with package read access if the feed requires authentication. The host supplies `SkyCD.SDK` and `SkyCD.UI` at runtime.
+1. Download the latest `SkyCD.Plugin.Feature.MotionDetector.<version>.nupkg` from the
+   [releases page](https://github.com/SkyCD/SkyCD.Plugin.Feature.MotionDetector/releases).
+2. A `.nupkg` file is a ZIP archive: extract it and copy the plugin files into a new folder
+   under your SkyCD plugin folder (set under **Options → Plugins → Plugin folder**).
+3. In **Options → Plugins**, rescan the plugin folder if SkyCD does not pick the plugin up.
 
-See [LICENSE](LICENSE) for the plugin's MIT license and [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt) for the extracted code's original notice and bundled dependencies. The [library license index](Licenses/README.md) identifies which dependency each license text covers.
+Releases ship one universal package holding the Windows x64, Linux x64 and macOS on Apple
+silicon runtimes; the native loader picks the runtime for the current process architecture.
+Universal packages need SkyCD 3.0.1 or later with the expanded marketplace package limits
+(320 MiB download, 640 MiB extracted, 128 MiB per file). Earlier platform-specific packages
+remain in the feed for older hosts. Windows ARM64, Linux ARM64 and Intel macOS need further
+runtime verification before publication. Tagged releases also mirror the verified package to the
+SkyCD GitHub Packages NuGet feed.
 
-Tagged releases also mirror the verified universal release asset to the SkyCD GitHub Packages NuGet feed. To mirror an existing release without rebuilding or replacing its asset, run **Motion Detector packages** with **Run workflow**, choose the main branch, and set `tag` to the published tag (for example `v3.0.2`). The workflow checks that the tag belongs to main and validates the downloaded package before pushing; an already published package version is skipped on retry only if its downloaded registry bytes match the immutable release asset by SHA-256. Registry read failures and different bytes fail the mirror job.
+## Usage
+
+Open a catalog first — motion sources need one to store their configuration.
+
+1. Choose **Add** (F2) on the main toolbar to open **Add To List**, then pick **Capture**.
+2. Type a **Name** for the source, for example `Front door`.
+3. When more than one capture plugin is enabled, choose **Motion detector** in the **Plugin** list.
+4. Pick a **Source type**:
+   - **Local device** — choose a camera from the device list.
+   - **File** — browse to a video file on disk.
+   - **Stream URL** — paste an absolute address, or open the example list for a ready-made test stream.
+5. Press **Preview** to check that the source delivers frames. The button turns into **Stop preview**,
+   and the annotated frame shows what the selected detector considers motion.
+6. Set the **Destination folder** for the captures. Captured frames are written here and added to
+   the catalog as they arrive.
+7. Save. SkyCD registers the source and starts watching it while the catalog stays open; pausing or
+   closing the catalog stops it.
+
+Captured files carry the source and detector settings of the folder that produced them, and each
+source keeps its own storage limit. Only finalized files enter the catalog.
+
+## Configuration
+
+Open **Options → Plugins → Motion detector**. The page needs an open catalog; without one it
+reports that the settings are unavailable.
+
+| Setting | What it does |
+| --- | --- |
+| **Output type** | **Image** saves one file per event, **Video** writes a clip. |
+| **File format** | JPEG, WEBP, TIFF or PNG for images; AVI or MP4 for video. Default: JPEG. |
+| **Draw detected regions on output** | Marks the detected motion on every saved image or clip. Default: off. |
+| **Storage limit per source (GB)** | Oldest captures are pruned once a source passes this size. Default: 10. |
+| **Detector** | The algorithm every motion source uses. Changing it restarts running sources. |
+| **Parameters** | Sliders for the selected detector's thresholds. |
+
+Detectors fall into three groups:
+
+- **Background subtraction** — frame difference, running average, MOG2 and KNN. Tune the pixel
+  threshold, the changed-area percentage and, for the adaptive models, the learning rate and history.
+- **Flow and shape** — Farnebäck optical flow, edge change ratio, perceptual difference, blob
+  tracking and silhouette analysis.
+- **Object detection** — NanoDet-based object tracking, and person-or-vehicle detection that
+  captures only when a person or vehicle is visible. Both take a minimum confidence percentage.
+
+**Perceptual difference** is the cheapest option for low-CPU cameras; **MOG2** and **KNN** are the
+most reliable for a steady camera.
+
+Saving the page restarts every running motion source so the new detector takes effect immediately.
+
+## Contributing
+
+- Report bugs and request features through [GitHub Issues](https://github.com/SkyCD/SkyCD.Plugin.Feature.MotionDetector/issues).
+- To fix a bug or add a feature, fork the repository and open a pull request against `main`.
+- Development setup: .NET 10; check out [SkyCD](https://github.com/SkyCD/SkyCD) at `main`
+  under `.host/SkyCD` (or point the MSBuild property `SkyCDHostRoot` at that checkout);
+  restore requires access to the SkyCD GitHub Packages feed.
+- Build and test: `dotnet build SkyCD.slnx -c Release` and `dotnet test SkyCD.slnx -c Release --no-build`.
+  Add `--locked-mode` to restore against the committed `packages.lock.json`.
+- Run the release-tooling regressions independently on Linux with
+  `dotnet run --project tests/SkyCD.MotionDetector.ReleaseTools.Tests -c Release`. These tests use
+  mock service commands and never publish packages.
+- To mirror an existing release without rebuilding it, run **Motion Detector packages** with
+  **Run workflow** on `main` and set `tag` to the published tag. The workflow validates the
+  downloaded package before pushing and skips an already published version only when its registry
+  bytes match the release asset by SHA-256.
+
+The host supplies `SkyCD.SDK` and `SkyCD.UI` at runtime.
+
+See [LICENSE](LICENSE) for the plugin's MIT license and
+[THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt) for the extracted code's original notice and
+bundled dependencies. The [library license index](Licenses/README.md) identifies which dependency
+each license text covers.
