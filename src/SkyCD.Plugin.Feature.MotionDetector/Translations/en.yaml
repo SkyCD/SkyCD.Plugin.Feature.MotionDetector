@@ -58,6 +58,12 @@ window:
     hint: "The selected detector applies to every motion source. Changing it restarts running sources."
   motion:
     detector:
+      frame-difference:
+        name: "Frame difference"
+        description: "Absolute per-pixel difference against the previous frame, thresholded into a binary mask."
+      running-average:
+        name: "Background subtraction – running average"
+        description: "Adaptive mean background; pixels that deviate from the running average count as motion."
       mog2:
         name: "Background subtraction – MOG2"
         description: "OpenCV background subtractor MOG2: a per-pixel Gaussian mixture learned frame by frame."
@@ -67,9 +73,24 @@ window:
       farneback:
         name: "Optical flow - Farnebäck"
         description: "Dense Farnebäck optical flow; areas whose flow magnitude exceeds the threshold count as motion."
+      edge-change:
+        name: "Edge change ratio"
+        description: "Canny edge change ratio between consecutive frames."
+      perceptual-difference:
+        name: "Perceptual difference"
+        description: "A 32x32 grayscale comparison, the cheapest detector for low-CPU cameras."
+      blob-tracking:
+        name: "Blob tracking"
+        description: "Tracks moving regions after background subtraction."
       silhouette:
         name: "Silhouette shape analysis"
         description: "Compares foreground silhouettes between frames."
+      object-tracking:
+        name: "Object detection + tracking"
+        description: "Uses NanoDet to find objects and tracks their movement between frames."
+      person-vehicle:
+        name: "Person or vehicle detection"
+        description: "Uses NanoDet to capture when a person or vehicle is visible."
 dialog:
   location:
     file: "Video file"
@@ -95,30 +116,6 @@ message:
     catalog_folder_required: "Enter a catalog folder name."
     label_required: "Enter a source name."
     import_failed: "Captured files in '{0}' could not be added to the catalog."
-ui:
-  detector:
-    frame-difference:
-      name: "Frame difference"
-      description: "Absolute per-pixel difference against the previous frame, thresholded into a binary mask."
-    running-average:
-      name: "Background subtraction – running average"
-      description: "Adaptive mean background; pixels that deviate from the running average count as motion."
-    edge-change:
-      name: "Edge change ratio"
-      description: "Canny edge change ratio between consecutive frames."
-    perceptual-difference:
-      name: "Perceptual difference"
-      description: "A 32x32 grayscale comparison, the cheapest detector for low-CPU cameras."
-    blob-tracking:
-      name: "Blob tracking"
-      description: "Tracks moving regions after background subtraction."
-    object-tracking:
-      name: "Object detection + tracking"
-      description: "Uses NanoDet to find objects and tracks their movement between frames."
-    person-vehicle:
-      name: "Person or vehicle detection"
-      description: "Uses NanoDet to capture when a person or vehicle is visible."
-
 exceptions:
   sky_cd:
     plugin:

@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using SkyCD.Plugin.Feature.MotionDetector.Configuration;
+using SkyCD.Plugin.Feature.MotionDetector.Detectors;
 using SkyCD.Plugin.Feature.MotionDetector.Models;
 using SkyCD.SDK.Localization;
 using Xunit;
@@ -77,6 +78,31 @@ public sealed class LocalizationCatalogTests
         Assert.Contains(english.Keys, key => key.StartsWith("window.motion.detector.", StringComparison.Ordinal));
         Assert.Contains(english.Keys, key => key.StartsWith("window.options.parameter.", StringComparison.Ordinal));
         Assert.True(english.ContainsKey("window.general.source_kind.file"));
+    }
+
+    [Theory]
+    [InlineData("en")]
+    [InlineData("lt")]
+    public void EveryDetectorAndParameterKeyResolvesToTranslatedText(string culture)
+    {
+        var catalog = Parse(RegisteredCatalog().GetCatalog(culture)!);
+
+        foreach (var spec in DetectorCatalog.Specs)
+        {
+            AssertResolves(catalog, MotionDetectorKeys.DetectorName(spec.Id), culture, spec.Id);
+            AssertResolves(catalog, MotionDetectorKeys.DetectorDescription(spec.Id), culture, spec.Id);
+            foreach (var parameter in spec.Parameters)
+            {
+                AssertResolves(catalog, MotionDetectorKeys.ParameterName(parameter.Key), culture,
+                    $"{spec.Id}/{parameter.Key}");
+            }
+        }
+    }
+
+    private static void AssertResolves(Dictionary<string, string?> catalog, string key, string culture, string owner)
+    {
+        Assert.True(catalog.ContainsKey(key), $"Missing {culture} key: {key} (used by {owner})");
+        Assert.False(string.IsNullOrWhiteSpace(catalog[key]), $"Empty {culture} value: {key} (used by {owner})");
     }
 
     internal static EmbeddedTranslationCatalog RegisteredCatalog()
