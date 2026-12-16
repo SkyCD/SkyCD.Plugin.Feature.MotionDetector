@@ -1,3 +1,4 @@
+using System.Text;
 using SkyCD.SDK.Localization;
 using SkyCD.UI.Localization;
 
@@ -15,6 +16,8 @@ public static class MotionDetectorKeys
 
     // Plugin id from AssemblyInfo.cs; used only when the assembly falls outside the SkyCD.Plugin.* convention.
     private const string PluginId = "SkyCD.Plugin.MotionDetector";
+
+    private const string DetectorPrefix = "window.motion.detector.";
 
     public const string SettingsException = "exceptions.sky_cd.plugin.feature.motion_detector.exceptions.motion_detector_settings_exception";
     public const string SourceException = "exceptions.sky_cd.plugin.feature.motion_detector.exceptions.motion_detector_source_exception";
@@ -74,13 +77,29 @@ public static class MotionDetectorKeys
     public const string StopPreview = "dialog.capture.preview.stop";
     public const string CaptureSuspended = "dialog.capture.suspended";
 
-    /// <summary>Localization key for a detector name, for example <c>Detector.mog2.Name</c>.</summary>
-    public static string DetectorName(string detectorId) => "ui.Detector." + detectorId + ".Name";
+    /// <summary>Localization key for a detector name, for example <c>window.motion.detector.mog2.name</c>.</summary>
+    public static string DetectorName(string detectorId) => DetectorPrefix + detectorId + ".name";
 
     /// <summary>Localization key for a detector description.</summary>
-    public static string DetectorDescription(string detectorId) =>
-        "ui.Detector." + detectorId + ".Description";
+    public static string DetectorDescription(string detectorId) => DetectorPrefix + detectorId + ".description";
 
     /// <summary>Localization key for a detector parameter label.</summary>
-    public static string ParameterName(string parameterKey) => "ui.Parameter." + parameterKey;
+    public static string ParameterName(string parameterKey)
+    {
+        // Parameter keys are camelCase in code and snake_case in the catalogs, for example minAreaPercent.
+        var key = new StringBuilder("window.options.parameter.");
+        foreach (var character in parameterKey)
+        {
+            if (char.IsUpper(character))
+            {
+                key.Append('_').Append(char.ToLowerInvariant(character));
+            }
+            else
+            {
+                key.Append(character);
+            }
+        }
+
+        return key.ToString();
+    }
 }

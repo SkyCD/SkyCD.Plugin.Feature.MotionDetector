@@ -83,7 +83,7 @@ public sealed partial class MotionDetectorPlugin : ILiveSource, IHasSecretProper
 
             await Dispatcher.UIThread.InvokeAsync(() => QuestionDialog.AskAsync(
                 GetText(MotionDetectorKeys.DiskFullTitle), FormatText(MotionDetectorKeys.DiskFull, destination),
-                QuestionButtons.Ok, icon: QuestionIcon.Information)).ConfigureAwait(false);
+                SkyCD.UI.Dialogs.QuestionButtons.Ok, icon: QuestionIcon.Information)).ConfigureAwait(false);
         }
         catch (Exception exception)
         {

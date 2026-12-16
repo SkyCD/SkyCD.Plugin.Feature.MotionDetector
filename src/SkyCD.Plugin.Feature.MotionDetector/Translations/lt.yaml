@@ -58,6 +58,12 @@ window:
     hint: "Pasirinktas detektorius taikomas visiems judesio šaltiniams. Pakeitus jį, veikiantys šaltiniai paleidžiami iš naujo."
   motion:
     detector:
+      frame-difference:
+        name: "Kadrų skirtumas"
+        description: "Absoliutus pikselių skirtumas nuo ankstesnio kadro, slenkstinamas į dvejetainę kaukę."
+      running-average:
+        name: "Fono atėmimas – slenkantis vidurkis"
+        description: "Adaptyvus vidutinis fonas; judesiu laikomi pikseliai, nukrypę nuo slenkančio vidurkio."
       mog2:
         name: "Fono atėmimas – MOG2"
         description: "OpenCV fono atėmiklis MOG2: kiekvienam pikseliui mokomas Gauso mišinys."
@@ -67,9 +73,24 @@ window:
       farneback:
         name: "Optinis srautas – Farnebäck"
         description: "Tankus Farnebäck optinis srautas; judesiu laikomos sritys, kurių srauto dydis viršija slenkstį."
+      edge-change:
+        name: "Briaunų kaitos santykis"
+        description: "Canny briaunų kaitos santykis tarp gretimų kadrų."
+      perceptual-difference:
+        name: "Suvokiamasis skirtumas"
+        description: "32x32 pilkosios skalės palyginimas – pigiausias detektorius mažo našumo kameroms."
+      blob-tracking:
+        name: "Sričių sekimas"
+        description: "Seka judančias sritis pašalinus foną."
       silhouette:
         name: "Silueto formos analizė"
         description: "Lygina priekinio plano siluetus gretimuose kadruose."
+      object-tracking:
+        name: "Objektų aptikimas ir sekimas"
+        description: "Aptinka objektus su „NanoDet“ ir seka jų judėjimą tarp kadrų."
+      person-vehicle:
+        name: "Žmonių arba transporto priemonių aptikimas"
+        description: "Fiksuoja kadrus, kai „NanoDet“ aptinka žmogų arba transporto priemonę."
 dialog:
   location:
     file: "Vaizdo failas"
@@ -95,30 +116,6 @@ message:
     catalog_folder_required: "Įveskite katalogo aplanko pavadinimą."
     label_required: "Įveskite šaltinio pavadinimą."
     import_failed: "Nepavyko į katalogą įtraukti failų iš „{0}“."
-ui:
-  detector:
-    frame-difference:
-      name: "Kadrų skirtumas"
-      description: "Absoliutus pikselių skirtumas nuo ankstesnio kadro, slenkstinamas į dvejetainę kaukę."
-    running-average:
-      name: "Fono atėmimas – slenkantis vidurkis"
-      description: "Adaptyvus vidutinis fonas; judesiu laikomi pikseliai, nukrypę nuo slenkančio vidurkio."
-    edge-change:
-      name: "Briaunų kaitos santykis"
-      description: "Canny briaunų kaitos santykis tarp gretimų kadrų."
-    perceptual-difference:
-      name: "Suvokiamasis skirtumas"
-      description: "32x32 pilkosios skalės palyginimas – pigiausias detektorius mažo našumo kameroms."
-    blob-tracking:
-      name: "Sričių sekimas"
-      description: "Seka judančias sritis pašalinus foną."
-    object-tracking:
-      name: "Objektų aptikimas ir sekimas"
-      description: "Aptinka objektus su „NanoDet“ ir seka jų judėjimą tarp kadrų."
-    person-vehicle:
-      name: "Žmonių arba transporto priemonių aptikimas"
-      description: "Fiksuoja kadrus, kai „NanoDet“ aptinka žmogų arba transporto priemonę."
-
 exceptions:
   sky_cd:
     plugin:
