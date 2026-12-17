@@ -144,13 +144,14 @@ internal sealed class DestinationWatcher : IDisposable
             {
                 try
                 {
+                    using var repository = catalog.GetCatalogRepository();
                     if (expired)
                     {
-                        await catalog.DeleteAsync(token, RecordId(path), cancellation.Token).ConfigureAwait(false);
+                        await repository.DeleteAsync(token, RecordId(path), cancellation.Token).ConfigureAwait(false);
                     }
                     else if (await BuildAsync(path, cancellation.Token).ConfigureAwait(false) is { } record)
                     {
-                        await catalog.UpsertAsync(token, record, cancellation.Token).ConfigureAwait(false);
+                        await repository.UpsertAsync(token, record, cancellation.Token).ConfigureAwait(false);
                     }
                 }
                 catch (Exception) when (!cancellation.IsCancellationRequested)

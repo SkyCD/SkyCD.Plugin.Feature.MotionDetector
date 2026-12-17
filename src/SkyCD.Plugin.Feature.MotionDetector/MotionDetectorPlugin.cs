@@ -45,15 +45,17 @@ public sealed partial class MotionDetectorPlugin : ILiveSource, IHasSecretProper
         text?.Format(key, arguments) ?? MotionDetectorKeys.Text.Format(key, arguments);
 
     private readonly ICatalogService? catalog;
+    private readonly IFileFormatService? fileFormats;
     private readonly ILogger? logger;
     private readonly IPluginDatabaseService? storage;
 
     public MotionDetectorPlugin(ICatalogService? catalog = null, ITranslationService? translations = null,
         ILogger? logger = null,
-        IPluginDatabaseService? storage = null)
+        IPluginDatabaseService? storage = null, IFileFormatService? fileFormats = null)
     {
         text = translations;
         this.catalog = catalog;
+        this.fileFormats = fileFormats;
         this.logger = logger;
         this.storage = storage;
         translations?.RegisterCatalog(Catalogs);
@@ -96,7 +98,7 @@ public sealed partial class MotionDetectorPlugin : ILiveSource, IHasSecretProper
     }
 
     /// <summary>Gets whether sources and settings can be persisted into a currently open catalog.</summary>
-    public bool IsCatalogAvailable => catalog?.OpenedCatalogPath is not null;
+    public bool IsCatalogAvailable => catalog is not null && fileFormats?.CurrentCatalogFilePath is not null;
 
     internal bool CanSaveDefaults => storage is not null;
 
