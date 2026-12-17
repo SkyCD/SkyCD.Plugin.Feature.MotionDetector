@@ -95,7 +95,7 @@ Saving the page restarts every running motion source so the new detector takes e
 - Development setup: the current .NET SDK; check out [SkyCD](https://github.com/SkyCD/SkyCD) at `main`
   under `.host/SkyCD` (or point the MSBuild property `SkyCDHostRoot` at that checkout);
   restore requires access to the SkyCD GitHub Packages feed.
-- Build and test: `dotnet build SkyCD.slnx -c Release` and `dotnet test SkyCD.slnx -c Release --no-build`.
+- Build and test: `dotnet build SkyCD.Plugin.Feature.MotionDetector.slnx -c Release` and `dotnet test SkyCD.Plugin.Feature.MotionDetector.slnx -c Release --no-build`.
   Add `--locked-mode` to restore against the committed `packages.lock.json`.
 - Run the release-tooling regressions independently on Linux with
   `dotnet run --project tests/SkyCD.MotionDetector.ReleaseTools.Tests -c Release`. These tests use
