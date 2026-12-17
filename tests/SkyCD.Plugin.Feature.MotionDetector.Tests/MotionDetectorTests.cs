@@ -1,3 +1,4 @@
+using SkyCD.SDK.Capabilities.FileFormats;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -338,7 +339,7 @@ public sealed class MotionDetectorTests
             DestinationFolder = workspace.GetPath("captures-a")
         };
         var host = new FakeCatalog { OpenedCatalogPath = "catalog-a" };
-        var plugin = new MotionDetectorPlugin(host);
+        var plugin = new MotionDetectorPlugin(host, fileFormats: host);
         var detector = new SourceDetectorSettings(DetectorCatalog.FrameDifference,
             new Dictionary<string, double> { ["threshold"] = 40 });
         var output = new CaptureOutputSettings(RetentionGigabytes: 2m);
@@ -474,7 +475,7 @@ public sealed class MotionDetectorTests
     {
         using var workspace = new TestWorkspace();
         var host = new FakeCatalog();
-        var plugin = new MotionDetectorPlugin(host, storage: new FakeStorage());
+        var plugin = new MotionDetectorPlugin(host, fileFormats: host, storage: new FakeStorage());
 
         var configuration = Source("source-1");
 
@@ -816,8 +817,22 @@ public sealed class MotionDetectorTests
 
     private sealed class FakeToken : ICatalogMediaToken;
 
-    private sealed class FakeCatalog : ICatalogService
+    private sealed class FakeCatalog : ICatalogService, ICatalogRepository, IFileFormatService
     {
+        public string Id => "test";
+        public ICatalogRepository GetCatalogRepository(string? catalogId = null) => this;
+        public ICatalogRepository CreateTemporaryCatalogRepository() => throw new NotSupportedException();
+        public void Dispose() { }
+
+        public string? CurrentCatalogFilePath => OpenedCatalogPath;
+        public IReadOnlyList<FileFormatDescriptor> ReadableFormats => [];
+        public IReadOnlyList<FileFormatDescriptor> WritableFormats => [];
+        public IReadOnlyList<FileFormatDescriptor> ExportOnlyFormats => [];
+        public string? DefaultWritingFormatId => null;
+        public string? DefaultExportFormatId => null;
+        public IFileReader GetReader(string fileName) => throw new NotSupportedException();
+        public IFileWriter GetWriter(string formatId) => throw new NotSupportedException();
+
         public string? OpenedCatalogPath { get; set; }
         public ICatalogMediaToken? LastToken { get; private set; }
 
