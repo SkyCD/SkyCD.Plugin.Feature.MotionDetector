@@ -2,6 +2,10 @@ name: Motion Detector packages
 
 on:
   pull_request:
+    paths-ignore:
+      - '**/*.md'
+      - 'LICENSE'
+      - 'docs/**'
   push:
     branches: [main]
     tags: ['v*']
