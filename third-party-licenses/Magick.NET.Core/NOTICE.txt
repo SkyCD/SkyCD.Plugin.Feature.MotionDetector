@@ -1,0 +1,6 @@
+Magick.NET.Core
+
+Copyright (c) Dirk Lemstra and contributors
+License: Apache License 2.0, LICENSE.txt in this folder
+Used by the Motion Detector plugin for managed EXIF serialization.
+https://github.com/dlemstra/Magick.NET

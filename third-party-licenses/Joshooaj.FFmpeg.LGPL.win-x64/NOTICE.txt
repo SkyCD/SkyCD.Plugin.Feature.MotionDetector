@@ -1,0 +1,10 @@
+FFmpeg shared libraries for MP4 recording on Windows and Linux
+
+Copyright (c) the FFmpeg developers
+Package: Joshooaj.FFmpeg.LGPL.win-x64 8.1.2 (LGPL-3.0-only)
+Publisher: https://www.nuget.org/profiles/Joshooaj
+Corresponding source: https://ffmpeg.org/releases/ffmpeg-8.1.2.tar.xz
+License text: LGPL-3.0.txt in this folder
+License: https://www.gnu.org/licenses/lgpl-3.0.html
+
+SkyCD ships the shared libraries as replaceable files alongside the Motion Detector plugin.

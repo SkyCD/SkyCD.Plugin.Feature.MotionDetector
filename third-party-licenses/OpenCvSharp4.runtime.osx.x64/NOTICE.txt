@@ -1,0 +1,20 @@
+OpenCvSharp4 runtime package for OpenCvSharp4.runtime.osx.x64
+
+Copyright (c) 2008-2026 shimat
+Source: https://github.com/shimat/opencvsharp
+License: Apache License 2.0, LICENSE-Apache-2.0.txt in this folder
+Package: https://www.nuget.org/packages/OpenCvSharp4.runtime.osx.x64/4.13.0.20261107
+
+The OpenCvSharp4 runtime packages bundle the native OpenCV library (OpenCvSharpExtern.dll on Windows,
+libOpenCvSharpExtern.so on Linux and libOpenCvSharpExtern.dylib on macOS), licensed Apache License 2.0
+by Intel Corporation and the OpenCV contributors: https://github.com/opencv/opencv
+
+FFmpeg videoio backend bundled inside the OpenCvSharp4 runtime packages
+Source: https://github.com/FFmpeg/FFmpeg
+License text: LGPL-2.1.txt in this folder
+License: https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html
+
+The Windows x64 runtime package also ships opencv_videoio_ffmpeg4130_64.dll, an LGPL-2.1 build of the
+FFmpeg-based OpenCV video I/O backend. It is loaded dynamically by OpenCV at runtime from the plugin
+folder, is not statically linked into SkyCD, and can be replaced by the operator. The Linux and macOS
+runtime packages include the same FFmpeg-backed video I/O backend inside the native OpenCV library.

@@ -1,0 +1,5 @@
+FFmpeg.AutoGen abstractions and dynamically loaded bindings
+
+Copyright (c) 2025 Ruslan Balanukhin (Rationale One)
+License: MIT, LICENSE.txt in this folder
+https://github.com/Ruslan-B/FFmpeg.AutoGen
