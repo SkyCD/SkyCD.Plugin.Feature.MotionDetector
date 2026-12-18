@@ -5,6 +5,9 @@ namespace SkyCD.Plugin.Feature.MotionDetector.Configuration;
 
 internal sealed class MotionDetectorSourceConfiguration : ILiveSourceConfigurationModel
 {
+    [JsonPropertyName(LiveSourceConfiguration.IsEnabledProperty)]
+    public bool IsEnabled { get; init; } = true;
+
     [JsonPropertyName("skycd.motion_detector_configuration")]
     public string? Settings { get; init; }
 

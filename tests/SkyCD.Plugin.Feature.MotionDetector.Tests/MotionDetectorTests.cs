@@ -1,3 +1,4 @@
+using SkyCD.Plugin.Feature.MotionDetector.Configuration;
 using SkyCD.SDK.Capabilities.FileFormats;
 using System;
 using System.Collections.Generic;
@@ -349,9 +350,9 @@ public sealed class MotionDetectorTests
             Properties = new Dictionary<string, object?>
             {
                 ["skycd.live_source_root"] = source.DestinationFolder,
-                [SkyCD.SDK.Properties.KnownPropertyKeys.LiveSourceConfiguration] = new Dictionary<string, object?>
+                [SkyCD.SDK.Properties.KnownPropertyKeys.LiveSourceConfiguration] = new MotionDetectorSourceConfiguration
                 {
-                    ["skycd.motion_detector_configuration"] = System.Text.Json.JsonSerializer.Serialize(new
+                    Settings = System.Text.Json.JsonSerializer.Serialize(new
                     {
                         Kind = source.KindId,
                         source.Location,
