@@ -275,8 +275,8 @@ public sealed partial class MotionDetectorPlugin
 
     public IReadOnlyList<IBackgroundTask> CreateBackgroundTasks(CatalogRecord folder, ICatalogMediaToken token)
     {
-        if (catalog is null || folder.SourceType != SourceType ||
-            folder.Properties.GetValueOrDefault(KnownPropertyKeys.LiveSourceConfiguration) is not MotionDetectorSourceConfiguration configuration ||
+        var configuration = folder.Properties.GetValue<MotionDetectorSourceConfiguration>(KnownPropertyKeys.LiveSourceConfiguration);
+        if (catalog is null || folder.SourceType != SourceType || configuration is null ||
             configuration.Settings is not string encoded ||
             folder.Properties.GetValueOrDefault(CaptureRoot) is not string destination ||
             !Path.IsPathFullyQualified(destination) ||
