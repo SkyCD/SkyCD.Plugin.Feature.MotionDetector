@@ -347,7 +347,7 @@ public sealed class MotionDetectorTests
         var folder = new CatalogRecord(source.SourceId, "Motion", CatalogRecordKind.Folder)
         {
             SourceType = Assert.Single(plugin.SupportedFolderTypes),
-            Properties = new Dictionary<string, object?>
+            Properties = new SkyCD.SDK.Properties.PropertiesCollection
             {
                 ["skycd.live_source_root"] = source.DestinationFolder,
                 [SkyCD.SDK.Properties.KnownPropertyKeys.LiveSourceConfiguration] = new MotionDetectorSourceConfiguration
