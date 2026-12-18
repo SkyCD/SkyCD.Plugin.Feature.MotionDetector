@@ -1,10 +1,10 @@
-using SkyCD.Plugin.Feature.MotionDetector.Configuration;
 using SkyCD.SDK.Capabilities.FileFormats;
 using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using MetadataExtractor;
@@ -352,13 +352,13 @@ public sealed class MotionDetectorTests
                 ["skycd.live_source_root"] = source.DestinationFolder,
                 [SkyCD.SDK.Properties.KnownPropertyKeys.LiveSourceConfiguration] = new MotionDetectorSourceConfiguration
                 {
-                    Settings = System.Text.Json.JsonSerializer.Serialize(new
-                    {
-                        Kind = source.KindId,
-                        source.Location,
-                        Detector = detector,
-                        Output = output
-                    })
+                    Kind = source.KindId,
+                    Location = source.Location,
+                    DetectorId = detector.DetectorId,
+                    DetectorParameters = detector.Parameters,
+                    OutputFormat = output.Format,
+                    IncludeRegions = output.IncludeRegions,
+                    RetentionGigabytes = output.RetentionGigabytes
                 }
             }
         };
@@ -425,7 +425,7 @@ public sealed class MotionDetectorTests
     public async Task SetupSeparatesCameraCredentialsFromPublicFolderConfiguration()
     {
         var deviceScans = 0;
-        var plugin = new MotionDetectorPlugin
+        var plugin = new MotionDetectorPlugin(storage: new FakeStorage())
         {
             EnumerateDevices = () =>
             {
@@ -433,6 +433,9 @@ public sealed class MotionDetectorTests
                 return [new SourceDevice("fixture-camera", "Fixture camera")];
             }
         };
+        await plugin.SaveCaptureSettingsAsync(
+            new SourceDetectorSettings(DetectorCatalog.FrameDifference, new Dictionary<string, double> { ["threshold"] = 57.5 }),
+            new CaptureOutputSettings(CaptureOutputFormat.PNG, IncludeRegions: true, RetentionGigabytes: 2.5m));
         using var page = Assert.IsType<PluginConfigurationPage>(await plugin.GetFormFieldsForCreateAsync(
             Assert.Single(plugin.SupportedFolderTypes), "/catalog.skycd", null));
         Assert.Equal(1, deviceScans);
@@ -448,8 +451,17 @@ public sealed class MotionDetectorTests
         var result = await page.AcceptAsync();
 
         Assert.True(result.Success);
-        Assert.DoesNotContain("private-value", result.Settings["settings"]);
+        Assert.False(result.Settings.ContainsKey("settings"));
+        Assert.Null(result.Settings["location"]);
         Assert.Equal(endpoint, result.Settings["endpoint"]);
+        Assert.Equal(CaptureSourceKinds.Url, result.Settings["kind"]);
+        Assert.Equal(DetectorCatalog.FrameDifference, result.Settings["detectorId"]);
+        var parameters = JsonSerializer.Deserialize<Dictionary<string, double>>(result.Settings["detectorParameters"]!)!;
+        Assert.Equal(57.5, parameters["threshold"]);
+        Assert.Equal((int)CaptureOutputFormat.PNG, int.Parse(result.Settings["outputFormat"]!, System.Globalization.CultureInfo.InvariantCulture));
+        Assert.True(bool.Parse(result.Settings["includeRegions"]!));
+        Assert.Equal(2.5m, decimal.Parse(result.Settings["retentionGigabytes"]!, System.Globalization.CultureInfo.InvariantCulture));
+        Assert.All(result.Settings.Where(field => field.Key != "endpoint"), field => Assert.DoesNotContain("private-value", field.Value));
         Assert.Equal($"{SkyCD.SDK.Properties.KnownPropertyKeys.LiveSourceConfiguration}.endpoint", Assert.Single(plugin.SecretPropertiesNames));
     }
 
@@ -472,7 +484,9 @@ public sealed class MotionDetectorTests
         file.FilePath = workspace.CreateFile("video.mp4", "fixture");
         var result = await page.AcceptAsync();
         Assert.True(result.Success);
-        Assert.Contains("video.mp4", result.Settings["settings"]);
+        Assert.Equal(file.FilePath, result.Settings["location"]);
+        Assert.Null(result.Settings["endpoint"]);
+        Assert.Equal(CaptureSourceKinds.File, result.Settings["kind"]);
     }
 
     [Fact]

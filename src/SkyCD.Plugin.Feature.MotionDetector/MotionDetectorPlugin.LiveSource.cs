@@ -28,7 +28,6 @@ namespace SkyCD.Plugin.Feature.MotionDetector;
 public sealed partial class MotionDetectorPlugin
 {
     private const string SourceType = "motion-detector.capture";
-    private static readonly string SourceSettings = JsonNamingPolicy.CamelCase.ConvertName(nameof(MotionDetectorSourceConfiguration.Settings));
     private static readonly string ProtectedEndpoint = JsonNamingPolicy.CamelCase.ConvertName(nameof(MotionDetectorSourceConfiguration.Endpoint));
     private const string CaptureRoot = "skycd.live_source_root";
 
@@ -246,16 +245,29 @@ public sealed partial class MotionDetectorPlugin
             var protectEndpoint = CaptureSourceKinds.IsUrl(selected.Id) &&
                 Uri.TryCreate(endpoint, UriKind.Absolute, out var address) &&
                 (address.UserInfo.Length > 0 || address.Query.Length > 0 || address.Fragment.Length > 0);
-            var settings = new CaptureFolderSettings(selected.Id, protectEndpoint ? null : endpoint,
-                GetDetectorSettings(), GetOutputSettings());
+            var detector = GetDetectorSettings();
+            var output = GetOutputSettings();
+            var configuration = new MotionDetectorSourceConfiguration
+            {
+                Kind = selected.Id,
+                Location = protectEndpoint ? null : endpoint,
+                Endpoint = protectEndpoint ? endpoint : null,
+                DetectorId = detector.DetectorId,
+                DetectorParameters = detector.Parameters,
+                OutputFormat = output.Format,
+                IncludeRegions = output.IncludeRegions,
+                RetentionGigabytes = output.RetentionGigabytes
+            };
             return new PluginConfigurationResult
             {
                 Success = true,
-                Settings = new Dictionary<string, string?>
-                {
-                    [SourceSettings] = JsonSerializer.Serialize(settings),
-                    [ProtectedEndpoint] = protectEndpoint ? endpoint : null,
-                },
+                Settings = JsonSerializer.SerializeToElement(configuration, JsonSerializerOptions.Web)
+                    .EnumerateObject().ToDictionary(field => field.Name, field => field.Value.ValueKind switch
+                    {
+                        JsonValueKind.Null => null,
+                        JsonValueKind.String => field.Value.GetString(),
+                        _ => field.Value.GetRawText()
+                    })
             };
         }, () =>
         {
@@ -277,29 +289,24 @@ public sealed partial class MotionDetectorPlugin
     {
         var configuration = folder.Properties.GetValue<MotionDetectorSourceConfiguration>(KnownPropertyKeys.LiveSourceConfiguration);
         if (catalog is null || folder.SourceType != SourceType || configuration is null ||
-            configuration.Settings is not string encoded ||
+            configuration.Kind is not { } kindId || !GetSourceKinds().Any(kind => kind.Id == kindId) ||
             folder.Properties.GetValueOrDefault(CaptureRoot) is not string destination ||
-            !Path.IsPathFullyQualified(destination) ||
-            JsonSerializer.Deserialize<CaptureFolderSettings>(encoded) is not { } settings ||
-            !GetSourceKinds().Any(kind => kind.Id == settings.Kind) ||
-            settings.Detector is null || settings.Output is null)
+            !Path.IsPathFullyQualified(destination) || !Enum.IsDefined(configuration.OutputFormat))
         {
             throw new MotionDetectorSourceException(folder.Name);
         }
 
-        var location = configuration.Endpoint ?? settings.Location;
+        var location = configuration.Endpoint ?? configuration.Location;
         if (string.IsNullOrWhiteSpace(location))
         {
             throw new MotionDetectorSourceException(folder.Name);
         }
 
-        var detectorId = settings.Detector.DetectorId ?? DetectorCatalog.FrameDifference;
-        var detector = new SourceDetectorSettings(detectorId, DetectorCatalog.Normalize(detectorId, settings.Detector.Parameters));
-        var source = new SourceConfiguration(folder.Id, settings.Kind, location, destination, folder.Name, folder.Name);
+        var detectorId = configuration.DetectorId ?? DetectorCatalog.FrameDifference;
+        var detector = new SourceDetectorSettings(detectorId, DetectorCatalog.Normalize(detectorId, configuration.DetectorParameters));
+        var output = new CaptureOutputSettings(configuration.OutputFormat, configuration.IncludeRegions, configuration.RetentionGigabytes);
+        var source = new SourceConfiguration(folder.Id, kindId, location, destination, folder.Name, folder.Name);
         return [new CaptureSourceRunner(source, () => detector, catalog, token, Report,
-            output: settings.Output, reportDiskFull: path => _ = ShowDiskFullAsync(path), logger: logger)];
+            output: output, reportDiskFull: path => _ = ShowDiskFullAsync(path), logger: logger)];
     }
-
-    private sealed record CaptureFolderSettings(string Kind, string? Location, SourceDetectorSettings Detector,
-        CaptureOutputSettings Output);
 }
