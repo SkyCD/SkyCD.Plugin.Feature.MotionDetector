@@ -1,0 +1,10 @@
+FFmpeg shared libraries for MP4 recording on macOS
+
+Copyright (c) the FFmpeg developers
+Package: DevEnvy.FFmpeg.Binaries.LGPL 8.0.1.3 (LGPL-2.1-or-later)
+https://www.nuget.org/packages/DevEnvy.FFmpeg.Binaries.LGPL/8.0.1.3
+Corresponding source: https://ffmpeg.org/releases/ffmpeg-8.0.1.tar.xz
+License text: LGPL-2.1.txt in this folder
+License: https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html
+
+SkyCD ships the shared libraries as replaceable files alongside the Motion Detector plugin.

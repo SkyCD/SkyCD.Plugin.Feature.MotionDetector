@@ -1,0 +1,6 @@
+FlashCap and FlashCap.Core
+
+Copyright (c) Kouji Matsui
+License: Apache License 2.0, LICENSE.txt in this folder
+Used by the Motion Detector plugin for local webcam discovery and capture.
+https://github.com/kekyo/FlashCap

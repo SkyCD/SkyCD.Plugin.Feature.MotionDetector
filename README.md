@@ -88,6 +88,39 @@ most reliable for a steady camera.
 
 Saving the page restarts every running motion source so the new detector takes effect immediately.
 
+## License
+
+[MIT](LICENSE). Bundled dependencies retain their own licenses:
+
+- [DevEnvy.FFmpeg.Binaries.LGPL](third-party-licenses/DevEnvy.FFmpeg.Binaries.LGPL) (LGPL-2.1-or-later)
+- [FFmpeg.AutoGen](third-party-licenses/FFmpeg.AutoGen) (MIT)
+- [FlashCap](third-party-licenses/FlashCap) (Apache-2.0)
+- [Joshooaj.FFmpeg.LGPL.linux-arm64](third-party-licenses/Joshooaj.FFmpeg.LGPL.linux-arm64) (LGPL-3.0-only)
+- [Joshooaj.FFmpeg.LGPL.linux-x64](third-party-licenses/Joshooaj.FFmpeg.LGPL.linux-x64) (LGPL-3.0-only)
+- [Joshooaj.FFmpeg.LGPL.win-arm64](third-party-licenses/Joshooaj.FFmpeg.LGPL.win-arm64) (LGPL-3.0-only)
+- [Joshooaj.FFmpeg.LGPL.win-x64](third-party-licenses/Joshooaj.FFmpeg.LGPL.win-x64) (LGPL-3.0-only)
+- [Magick.NET.Core](third-party-licenses/Magick.NET.Core) (Apache-2.0)
+- [NanoDet](third-party-licenses/NanoDet) (Apache-2.0)
+- [OpenCV](third-party-licenses/OpenCV) (Apache-2.0)
+- [OpenCvSharp4](third-party-licenses/OpenCvSharp4) (Apache-2.0)
+- [OpenCvSharp4.official.runtime.linux-x64](third-party-licenses/OpenCvSharp4.official.runtime.linux-x64) (Apache-2.0, LGPL-2.1 for the bundled FFmpeg video I/O backend)
+- [OpenCvSharp4.runtime.linux-arm64](third-party-licenses/OpenCvSharp4.runtime.linux-arm64) (Apache-2.0, LGPL-2.1 for the bundled FFmpeg video I/O backend)
+- [OpenCvSharp4.runtime.osx.arm64](third-party-licenses/OpenCvSharp4.runtime.osx.arm64) (Apache-2.0, LGPL-2.1 for the bundled FFmpeg video I/O backend)
+- [OpenCvSharp4.runtime.osx.x64](third-party-licenses/OpenCvSharp4.runtime.osx.x64) (Apache-2.0, LGPL-2.1 for the bundled FFmpeg video I/O backend)
+- [OpenCvSharp4.runtime.win](third-party-licenses/OpenCvSharp4.runtime.win) (Apache-2.0, LGPL-2.1 for the bundled FFmpeg video I/O backend)
+- [OpenCvSharp4.runtime.win-arm64](third-party-licenses/OpenCvSharp4.runtime.win-arm64) (Apache-2.0, LGPL-2.1 for the bundled FFmpeg video I/O backend)
+- [SharpAvi](third-party-licenses/SharpAvi) (MIT)
+
+Each directory holds that dependency's license text and a `NOTICE.txt` with the copyright line,
+the upstream link and, for the LGPL libraries, the corresponding-source position.
+
+Code extracted from SkyCD v2 keeps its original MekDrop notice in [LEGACY-NOTICES.txt](LEGACY-NOTICES.txt).
+
+The public road camera directory is fetched at runtime from Statens vegvesen (Norwegian Public Roads
+Administration) under the Norwegian Licence for Open Government Data (NLOD):
+<https://dataut.vegvesen.no/en/dataset/webkamera> and <https://data.norge.no/nlod/en/2.0>. SkyCD
+filters the directory to entries with public HLS video URLs and displays them by camera name.
+
 ## Contributing
 
 - Report bugs and request features through [GitHub Issues](https://github.com/SkyCD/SkyCD.Plugin.Feature.MotionDetector/issues).
@@ -106,8 +139,3 @@ Saving the page restarts every running motion source so the new detector takes e
   bytes match the release asset by SHA-256.
 
 The host supplies `SkyCD.SDK` and `SkyCD.UI` at runtime.
-
-See [LICENSE](LICENSE) for the plugin's MIT license and
-[THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt) for the extracted code's original notice and
-bundled dependencies. The [library license index](Licenses/README.md) identifies which dependency
-each license text covers.
