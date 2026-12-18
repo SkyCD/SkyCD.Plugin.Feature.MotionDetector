@@ -196,7 +196,7 @@ internal sealed class DestinationWatcher : IDisposable
         {
             SourceFilePath = info.FullName,
             Size = info.Length,
-            Properties = properties,
+            Properties = new SkyCD.SDK.Properties.PropertiesCollection(properties),
         };
     }
 
