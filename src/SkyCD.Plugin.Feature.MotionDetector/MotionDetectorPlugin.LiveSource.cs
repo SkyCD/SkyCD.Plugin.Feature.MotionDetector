@@ -28,15 +28,15 @@ namespace SkyCD.Plugin.Feature.MotionDetector;
 public sealed partial class MotionDetectorPlugin
 {
     private const string SourceType = "motion-detector.capture";
-    private const string SourceSettings = "skycd.motion_detector_configuration";
-    private const string ProtectedEndpoint = "skycd.motion_detector_endpoint";
+    private static readonly string SourceSettings = JsonNamingPolicy.CamelCase.ConvertName(nameof(MotionDetectorSourceConfiguration.Settings));
+    private static readonly string ProtectedEndpoint = JsonNamingPolicy.CamelCase.ConvertName(nameof(MotionDetectorSourceConfiguration.Endpoint));
     private const string CaptureRoot = "skycd.live_source_root";
 
     public LiveSourceType Type => LiveSourceType.SourceFactory;
     public System.Type ConfigurationModelType => typeof(MotionDetectorSourceConfiguration);
 
     public IReadOnlyCollection<string> SupportedFolderTypes { get; } = [SourceType];
-    public string[] SecretPropertiesNames => [ProtectedEndpoint];
+    public string[] SecretPropertiesNames => [$"{KnownPropertyKeys.LiveSourceConfiguration}.{ProtectedEndpoint}"];
 
     public Task<PluginConfigurationPage?> GetFormFieldsForCreateAsync(string folderType, string? catalogPath,
         string? catalogParentId, CancellationToken cancellationToken = default)

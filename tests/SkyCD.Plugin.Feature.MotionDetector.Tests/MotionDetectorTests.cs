@@ -448,8 +448,9 @@ public sealed class MotionDetectorTests
         var result = await page.AcceptAsync();
 
         Assert.True(result.Success);
-        Assert.DoesNotContain("private-value", result.Settings["skycd.motion_detector_configuration"]);
-        Assert.Equal(endpoint, result.Settings[Assert.Single(plugin.SecretPropertiesNames)]);
+        Assert.DoesNotContain("private-value", result.Settings["settings"]);
+        Assert.Equal(endpoint, result.Settings["endpoint"]);
+        Assert.Equal($"{SkyCD.SDK.Properties.KnownPropertyKeys.LiveSourceConfiguration}.endpoint", Assert.Single(plugin.SecretPropertiesNames));
     }
 
     [Fact]
@@ -471,7 +472,7 @@ public sealed class MotionDetectorTests
         file.FilePath = workspace.CreateFile("video.mp4", "fixture");
         var result = await page.AcceptAsync();
         Assert.True(result.Success);
-        Assert.Contains("video.mp4", result.Settings["skycd.motion_detector_configuration"]);
+        Assert.Contains("video.mp4", result.Settings["settings"]);
     }
 
     [Fact]
