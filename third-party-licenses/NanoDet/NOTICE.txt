@@ -1,0 +1,5 @@
+NanoDet model (object_detection_nanodet_2022nov.onnx)
+
+Source: OpenCV Zoo, NanoDet-Plus
+License: Apache License 2.0, LICENSE.txt in this folder
+https://github.com/opencv/opencv_zoo/tree/main/models/object_detection_nanodet

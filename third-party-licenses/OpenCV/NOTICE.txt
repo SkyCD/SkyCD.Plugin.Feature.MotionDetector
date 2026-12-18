@@ -1,0 +1,9 @@
+OpenCV
+
+Copyright (c) 2000-2026 Intel Corporation, 2009-2026 OpenCV contributors
+Source: https://github.com/opencv/opencv
+License: Apache License 2.0, LICENSE.txt in this folder
+https://www.apache.org/licenses/LICENSE-2.0
+
+The OpenCvSharp4 runtime packages bundle the native OpenCV library (OpenCvSharpExtern.dll on Windows,
+libOpenCvSharpExtern.so on Linux and libOpenCvSharpExtern.dylib on macOS).
