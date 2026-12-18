@@ -349,13 +349,16 @@ public sealed class MotionDetectorTests
             Properties = new Dictionary<string, object?>
             {
                 ["skycd.live_source_root"] = source.DestinationFolder,
-                ["skycd.motion_detector_configuration"] = System.Text.Json.JsonSerializer.Serialize(new
+                [SkyCD.SDK.Properties.KnownPropertyKeys.LiveSourceConfiguration] = new Dictionary<string, object?>
                 {
-                    Kind = source.KindId,
-                    source.Location,
-                    Detector = detector,
-                    Output = output
-                })
+                    ["skycd.motion_detector_configuration"] = System.Text.Json.JsonSerializer.Serialize(new
+                    {
+                        Kind = source.KindId,
+                        source.Location,
+                        Detector = detector,
+                        Output = output
+                    })
+                }
             }
         };
         var first = new FakeToken();

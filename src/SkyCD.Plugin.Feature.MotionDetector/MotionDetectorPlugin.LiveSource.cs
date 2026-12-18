@@ -1,3 +1,5 @@
+using SkyCD.SDK.Properties;
+using SkyCD.Plugin.Feature.MotionDetector.Configuration;
 using SkyCD.SDK.Plugins;
 using System;
 using System.Collections.Generic;
@@ -17,7 +19,7 @@ using SkyCD.Plugin.Feature.MotionDetector.Models;
 using SkyCD.Plugin.Feature.MotionDetector.Views;
 using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.Configuration;
-using LiveSourceType = SkyCD.SDK.Capabilities.Sources.LiveSourceType;
+using SkyCD.SDK.Capabilities.Sources;
 using SkyCD.UI.Controls.Inputs;
 using SkyCD.UI.Localization;
 
@@ -31,6 +33,8 @@ public sealed partial class MotionDetectorPlugin
     private const string CaptureRoot = "skycd.live_source_root";
 
     public LiveSourceType Type => LiveSourceType.SourceFactory;
+    public System.Type ConfigurationModelType => typeof(MotionDetectorSourceConfiguration);
+
     public IReadOnlyCollection<string> SupportedFolderTypes { get; } = [SourceType];
     public string[] SecretPropertiesNames => [ProtectedEndpoint];
 
@@ -271,8 +275,9 @@ public sealed partial class MotionDetectorPlugin
 
     public IReadOnlyList<IBackgroundTask> CreateBackgroundTasks(CatalogRecord folder, ICatalogMediaToken token)
     {
+        var configuration = (MotionDetectorSourceConfiguration)LiveSourceConfiguration.Parse(folder, ConfigurationModelType);
         if (catalog is null || folder.SourceType != SourceType ||
-            folder.Properties.GetValueOrDefault(SourceSettings) is not string encoded ||
+            configuration.Settings is not string encoded ||
             folder.Properties.GetValueOrDefault(CaptureRoot) is not string destination ||
             !Path.IsPathFullyQualified(destination) ||
             JsonSerializer.Deserialize<CaptureFolderSettings>(encoded) is not { } settings ||
@@ -282,7 +287,7 @@ public sealed partial class MotionDetectorPlugin
             throw new MotionDetectorSourceException(folder.Name);
         }
 
-        var location = folder.Properties.GetValueOrDefault(ProtectedEndpoint) as string ?? settings.Location;
+        var location = configuration.Endpoint ?? settings.Location;
         if (string.IsNullOrWhiteSpace(location))
         {
             throw new MotionDetectorSourceException(folder.Name);
