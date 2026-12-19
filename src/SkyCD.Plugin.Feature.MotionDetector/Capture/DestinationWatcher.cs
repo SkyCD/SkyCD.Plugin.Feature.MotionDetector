@@ -1,4 +1,6 @@
 using SkyCD.SDK.Services;
+using SkyCD.SDK.Collections;
+using SkyCD.SDK.Models;
 using SkyCD.SDK.Capabilities.Catalog;
 using System;
 using System.Collections.Generic;
@@ -26,7 +28,7 @@ internal sealed class DestinationWatcher : IDisposable
     private const int StableChecks = 20;
 
     private readonly SourceConfiguration source;
-    private readonly ICatalogService catalog;
+    private readonly ICatalogCollection catalog;
     private readonly ICatalogMediaToken token;
     private readonly Action<string> report;
     private readonly string? captureDirectory;
@@ -40,7 +42,7 @@ internal sealed class DestinationWatcher : IDisposable
     private readonly ILogger? logger;
     private bool disposed;
 
-    public DestinationWatcher(SourceConfiguration source, ICatalogService catalog, ICatalogMediaToken token, Action<string> report,
+    public DestinationWatcher(SourceConfiguration source, ICatalogCollection catalog, ICatalogMediaToken token, Action<string> report,
         (double Latitude, double Longitude)? coordinates = null,
         string? captureDirectory = null, CancellationToken catalogToken = default, ILogger? logger = null)
     {
@@ -144,14 +146,14 @@ internal sealed class DestinationWatcher : IDisposable
             {
                 try
                 {
-                    using var repository = catalog.GetCatalogRepository();
+                    using var repository = catalog.Active;
                     if (expired)
                     {
-                        await repository.DeleteAsync(token, RecordId(path), cancellation.Token).ConfigureAwait(false);
+                        await repository.Items.DeleteAsync(token, RecordId(path), cancellation.Token).ConfigureAwait(false);
                     }
                     else if (await BuildAsync(path, cancellation.Token).ConfigureAwait(false) is { } record)
                     {
-                        await repository.UpsertAsync(token, record, cancellation.Token).ConfigureAwait(false);
+                        await repository.Items.UpsertAsync(token, record, cancellation.Token).ConfigureAwait(false);
                     }
                 }
                 catch (Exception) when (!cancellation.IsCancellationRequested)
@@ -170,7 +172,7 @@ internal sealed class DestinationWatcher : IDisposable
     private string RecordId(string path) => Path.GetRelativePath(source.DestinationFolder, path)
         .Replace(Path.DirectorySeparatorChar, '/');
 
-    private async Task<CatalogRecord?> BuildAsync(string path, CancellationToken cancellationToken)
+    private async Task<CatalogItem?> BuildAsync(string path, CancellationToken cancellationToken)
     {
         if (await WaitForStableAsync(path, cancellationToken).ConfigureAwait(false) is not { } info)
         {
@@ -192,7 +194,7 @@ internal sealed class DestinationWatcher : IDisposable
             properties["GPSLongitude"] = location.Longitude.ToString("R", CultureInfo.InvariantCulture);
         }
 
-        return new CatalogRecord(RecordId(info.FullName), info.Name, CatalogRecordKind.File)
+        return new CatalogItem(RecordId(info.FullName), info.Name, CatalogItemKind.File)
         {
             SourceFilePath = info.FullName,
             Size = info.Length,

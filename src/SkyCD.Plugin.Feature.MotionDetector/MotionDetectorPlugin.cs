@@ -1,4 +1,5 @@
 using System;
+using SkyCD.SDK.Collections;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -44,12 +45,12 @@ public sealed partial class MotionDetectorPlugin : ILiveSource, IHasSecretProper
     private string FormatText(string key, params object[] arguments) =>
         text?.Format(key, arguments) ?? MotionDetectorKeys.Text.Format(key, arguments);
 
-    private readonly ICatalogService? catalog;
+    private readonly ICatalogCollection? catalog;
     private readonly IFileFormatService? fileFormats;
     private readonly ILogger? logger;
     private readonly IPluginDatabaseService? storage;
 
-    public MotionDetectorPlugin(ICatalogService? catalog = null, ITranslationService? translations = null,
+    public MotionDetectorPlugin(ICatalogCollection? catalog = null, ITranslationService? translations = null,
         ILogger? logger = null,
         IPluginDatabaseService? storage = null, IFileFormatService? fileFormats = null)
     {

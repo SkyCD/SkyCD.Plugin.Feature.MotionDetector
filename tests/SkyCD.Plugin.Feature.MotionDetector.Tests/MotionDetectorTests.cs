@@ -1,4 +1,6 @@
 using SkyCD.SDK.Capabilities.FileFormats;
+using SkyCD.SDK.Collections;
+using SkyCD.SDK.Models;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -344,7 +346,7 @@ public sealed class MotionDetectorTests
         var detector = new SourceDetectorSettings(DetectorCatalog.FrameDifference,
             new Dictionary<string, double> { ["threshold"] = 40 });
         var output = new CaptureOutputSettings(RetentionGigabytes: 2m);
-        var folder = new CatalogRecord(source.SourceId, "Motion", CatalogRecordKind.Folder)
+        var folder = new CatalogItem(source.SourceId, "Motion", CatalogItemKind.Folder)
         {
             SourceType = Assert.Single(plugin.SupportedFolderTypes),
             Properties = new SkyCD.SDK.Properties.PropertiesCollection
@@ -836,11 +838,21 @@ public sealed class MotionDetectorTests
 
     private sealed class FakeToken : ICatalogMediaToken;
 
-    private sealed class FakeCatalog : ICatalogService, ICatalogRepository, IFileFormatService
+    private sealed class FakeCatalog : ICatalogCollection, ICatalog, ICatalogItemsCollection, IFileFormatService
     {
         public string Id => "test";
-        public ICatalogRepository GetCatalogRepository(string? catalogId = null) => this;
-        public ICatalogRepository CreateTemporaryCatalogRepository() => throw new NotSupportedException();
+        public ICatalog Active => this;
+        public ICatalog CreateTemporary() => throw new NotSupportedException();
+        public ICatalogItemsCollection Items => this;
+        public SkyCD.SDK.Properties.PropertiesCollection Properties { get; } = new();
+        public Task SaveAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        ICatalog? ICatalogQueryableCollection<ICatalog>.FindById(string id) => id == Id ? this : null;
+        Type IQueryable.ElementType => typeof(CatalogItem);
+        System.Linq.Expressions.Expression IQueryable.Expression => QueryDocuments().Expression;
+        IQueryProvider IQueryable.Provider => QueryDocuments().Provider;
+        IEnumerator<ICatalog> IEnumerable<ICatalog>.GetEnumerator() => ((IEnumerable<ICatalog>)new ICatalog[] { this }).GetEnumerator();
+        IEnumerator<CatalogItem> IEnumerable<CatalogItem>.GetEnumerator() => QueryDocuments().GetEnumerator();
+        System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => QueryDocuments().GetEnumerator();
         public void Dispose() { }
 
         public string? CurrentCatalogFilePath => OpenedCatalogPath;
@@ -855,26 +867,26 @@ public sealed class MotionDetectorTests
         public string? OpenedCatalogPath { get; set; }
         public ICatalogMediaToken? LastToken { get; private set; }
 
-        public TaskCompletionSource<CatalogRecord> ImportedFrame { get; private set; } =
+        public TaskCompletionSource<CatalogItem> ImportedFrame { get; private set; } =
             new(TaskCreationOptions.RunContinuationsAsynchronously);
         public TaskCompletionSource<string> DeletedFrame { get; } =
             new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        public Task<CatalogRecord> NextFrame()
+        public Task<CatalogItem> NextFrame()
         {
             ImportedFrame = new(TaskCreationOptions.RunContinuationsAsynchronously);
             return ImportedFrame.Task;
         }
 
-        public IQueryable<CatalogRecord> QueryDocuments() => Array.Empty<CatalogRecord>().AsQueryable();
+        public IQueryable<CatalogItem> QueryDocuments() => Array.Empty<CatalogItem>().AsQueryable();
 
-        public IAsyncEnumerable<CatalogRecord> ReadDocumentsAsync(CancellationToken cancellationToken = default) =>
-            AsyncEnumerable.Empty<CatalogRecord>();
+        public IAsyncEnumerable<CatalogItem> GetAll(CancellationToken cancellationToken = default) =>
+            AsyncEnumerable.Empty<CatalogItem>();
 
-        public Task ReplaceDocumentsAsync(IAsyncEnumerable<CatalogRecord> documents,
+        public Task ReplaceAsync(IAsyncEnumerable<CatalogItem> documents,
             CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
-        public Task UpsertAsync(ICatalogMediaToken token, CatalogRecord record, CancellationToken cancellationToken = default)
+        public Task UpsertAsync(ICatalogMediaToken token, CatalogItem record, CancellationToken cancellationToken = default)
         {
             cancellationToken.ThrowIfCancellationRequested();
             LastToken = token;
