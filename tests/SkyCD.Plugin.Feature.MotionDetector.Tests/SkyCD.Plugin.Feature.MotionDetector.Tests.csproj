@@ -6,6 +6,7 @@
         <IsPackable>false</IsPackable>
     </PropertyGroup>
     <ItemGroup>
+        <PackageReference Include="SkyCD.Testing" Version="[3.0.0-alpha.8]" />
         <Compile Include="../../tools/SkyCD.MotionDetector.CheckPackage/PackageMerger.cs" Link="Packaging/PackageMerger.cs"/>
     </ItemGroup>
     <ItemGroup>
@@ -19,7 +20,7 @@
     <ItemGroup>
         <PackageReference Include="SkyCD.SDK" Version="[$(SkyCdSdkVersion)]"/>
         <ProjectReference Include="../../src/SkyCD.Plugin.Feature.MotionDetector/SkyCD.Plugin.Feature.MotionDetector.csproj"/>
-        <PackageReference Include="SkyCD.UI.Components" Version="[0.1.0-alpha.16]" />
+        <PackageReference Include="SkyCD.UI.Components" Version="[0.2.1]" />
         <ProjectReference Include="$(SkyCDHostRoot)/tests/SkyCD.TestSupport/SkyCD.TestSupport.csproj"/>
     </ItemGroup>
 </Project>

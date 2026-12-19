@@ -1,4 +1,5 @@
 using SkyCD.SDK.Services;
+using SkyCD.SDK.Collections;
 using SkyCD.SDK.Plugins;
 using SkyCD.SDK.Capabilities.Catalog;
 using System;
@@ -31,7 +32,7 @@ internal sealed class CaptureSourceRunner : IBackgroundTask
 
     private readonly SourceConfiguration source;
     private readonly Func<SourceDetectorSettings> settings;
-    private readonly ICatalogService catalog;
+    private readonly ICatalogCollection catalog;
     private readonly ICatalogMediaToken token;
     private readonly Action<string> report;
     private readonly (double Latitude, double Longitude)? coordinates;
@@ -47,7 +48,7 @@ internal sealed class CaptureSourceRunner : IBackgroundTask
     private string? lastReported;
 
     public CaptureSourceRunner(SourceConfiguration source, Func<SourceDetectorSettings> settings,
-        ICatalogService catalog, ICatalogMediaToken token, Action<string> report,
+        ICatalogCollection catalog, ICatalogMediaToken token, Action<string> report,
         (double Latitude, double Longitude)? coordinates = null, CaptureOutputSettings? output = null,
         Action<string>? reportDiskFull = null,
         ILogger? logger = null)

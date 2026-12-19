@@ -1,4 +1,5 @@
 using SkyCD.SDK.Properties;
+using SkyCD.SDK.Models;
 using SkyCD.Plugin.Feature.MotionDetector.Configuration;
 using SkyCD.SDK.Plugins;
 using System;
@@ -277,7 +278,7 @@ public sealed partial class MotionDetectorPlugin
         }));
     }
 
-    public Task RegisterAsync(CatalogRecord folder, ICatalogMediaToken token, CancellationToken cancellationToken)
+    public Task RegisterAsync(CatalogItem folder, ICatalogMediaToken token, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         return Task.CompletedTask;
@@ -285,7 +286,7 @@ public sealed partial class MotionDetectorPlugin
 
     public Task UnregisterAsync(ICatalogMediaToken token, CancellationToken cancellationToken) => Task.CompletedTask;
 
-    public IReadOnlyList<IBackgroundTask> CreateBackgroundTasks(CatalogRecord folder, ICatalogMediaToken token)
+    public IReadOnlyList<IBackgroundTask> CreateBackgroundTasks(CatalogItem folder, ICatalogMediaToken token)
     {
         var configuration = folder.Properties.GetValue<MotionDetectorSourceConfiguration>(KnownPropertyKeys.LiveSourceConfiguration);
         if (catalog is null || folder.SourceType != SourceType || configuration is null ||
