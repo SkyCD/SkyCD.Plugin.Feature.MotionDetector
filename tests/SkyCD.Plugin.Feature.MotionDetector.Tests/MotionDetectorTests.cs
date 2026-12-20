@@ -1,3 +1,4 @@
+using SkyCD.SDK.Capabilities.Sources;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.SDK.Collections;
 using SkyCD.SDK.Models;
@@ -25,7 +26,6 @@ using ILiveSource = SkyCD.SDK.Capabilities.Sources.ILiveSource;
 using LiveSourceType = SkyCD.SDK.Capabilities.Sources.LiveSourceType;
 using SkyCD.SDK.Capabilities.Configuration;
 using SkyCD.SDK.Capabilities.Menu;
-using SkyCD.SDK.Capabilities.Storage;
 using SkyCD.TestSupport;
 using Xunit;
 using SkyCD.SDK.Services;
@@ -42,7 +42,7 @@ public sealed class MotionDetectorTests
         Assert.Equal(LiveSourceType.SourceFactory, Assert.IsAssignableFrom<ILiveSource>(plugin).Type);
         Assert.Equal("motion-detector.capture", Assert.Single(plugin.SupportedFolderTypes));
         var configuration = Assert.IsAssignableFrom<IPluginConfigurationCapability>(plugin);
-        Assert.Equal("motion-detector", Assert.Single(configuration.Configurations).ConfigurationId);
+        Assert.Equal("motion-detector", Assert.Single(configuration.ConfigurationPages).Key);
         Assert.IsNotAssignableFrom<IMenuPluginCapability>(plugin);
         Assert.Equal("motion-detector", plugin.ProviderId);
     }
@@ -134,7 +134,7 @@ public sealed class MotionDetectorTests
     [Fact]
     public void StateStore_RoundTripsDetectorDefaults()
     {
-        var storage = new FakeStorage();
+        var storage = new InMemoryPluginSettingsStorage();
         new PluginStateStore(storage).SaveSettings(new SourceDetectorSettings(
             DetectorCatalog.Mog2, new Dictionary<string, double> { ["learningRate"] = 0.5 }));
 
@@ -149,7 +149,7 @@ public sealed class MotionDetectorTests
     [Fact]
     public void StateStore_DropsUnknownDetectorAndKeepsDefaults()
     {
-        var storage = new FakeStorage();
+        var storage = new InMemoryPluginSettingsStorage();
         new PluginStateStore(storage).SaveSettings(new SourceDetectorSettings("unknown-detector", new Dictionary<string, double>()));
 
         var loaded = new PluginStateStore(storage).LoadSettings();
@@ -161,7 +161,7 @@ public sealed class MotionDetectorTests
     [Fact]
     public void StateStore_RoundTripsCaptureOutputSettings()
     {
-        var storage = new FakeStorage();
+        var storage = new InMemoryPluginSettingsStorage();
         var store = new PluginStateStore(storage);
         Assert.Equal(new CaptureOutputSettings(), store.LoadOutputSettings());
 
@@ -427,7 +427,7 @@ public sealed class MotionDetectorTests
     public async Task SetupSeparatesCameraCredentialsFromPublicFolderConfiguration()
     {
         var deviceScans = 0;
-        var plugin = new MotionDetectorPlugin(storage: new FakeStorage())
+        var plugin = new MotionDetectorPlugin(storage: new InMemoryPluginSettingsStorage())
         {
             EnumerateDevices = () =>
             {
@@ -438,8 +438,8 @@ public sealed class MotionDetectorTests
         await plugin.SaveCaptureSettingsAsync(
             new SourceDetectorSettings(DetectorCatalog.FrameDifference, new Dictionary<string, double> { ["threshold"] = 57.5 }),
             new CaptureOutputSettings(CaptureOutputFormat.PNG, IncludeRegions: true, RetentionGigabytes: 2.5m));
-        using var page = Assert.IsType<PluginConfigurationPage>(await plugin.GetFormFieldsForCreateAsync(
-            Assert.Single(plugin.SupportedFolderTypes), "/catalog.skycd", null));
+        using var page = Assert.IsAssignableFrom<ILiveSourceConfigurationArea>(await plugin.CreateConfigurationAreaAsync(
+            Assert.Single(plugin.SupportedFolderTypes), "/catalog.skycd", null, null));
         Assert.Equal(1, deviceScans);
         var form = Assert.IsAssignableFrom<Avalonia.Controls.StackPanel>(page.Content);
         var sourceKind = form.Children.OfType<Avalonia.Controls.ComboBox>().First();
@@ -450,20 +450,18 @@ public sealed class MotionDetectorTests
         Assert.NotEmpty(location.ItemsSource!);
         location.Text = endpoint;
 
-        var result = await page.AcceptAsync();
-
-        Assert.True(result.Success);
-        Assert.False(result.Settings.ContainsKey("settings"));
-        Assert.Null(result.Settings["location"]);
-        Assert.Equal(endpoint, result.Settings["endpoint"]);
-        Assert.Equal(CaptureSourceKinds.Url, result.Settings["kind"]);
-        Assert.Equal(DetectorCatalog.FrameDifference, result.Settings["detectorId"]);
-        var parameters = JsonSerializer.Deserialize<Dictionary<string, double>>(result.Settings["detectorParameters"]!)!;
+        Assert.True(await page.ValidateAsync());
+        var result = Assert.IsType<MotionDetectorSourceConfiguration>(page.Configuration);
+        Assert.Null(result.Location);
+        Assert.Equal(endpoint, result.Endpoint);
+        Assert.Equal(CaptureSourceKinds.Url, result.Kind);
+        Assert.Equal(DetectorCatalog.FrameDifference, result.DetectorId);
+        var parameters = result.DetectorParameters;
         Assert.Equal(57.5, parameters["threshold"]);
-        Assert.Equal((int)CaptureOutputFormat.PNG, int.Parse(result.Settings["outputFormat"]!, System.Globalization.CultureInfo.InvariantCulture));
-        Assert.True(bool.Parse(result.Settings["includeRegions"]!));
-        Assert.Equal(2.5m, decimal.Parse(result.Settings["retentionGigabytes"]!, System.Globalization.CultureInfo.InvariantCulture));
-        Assert.All(result.Settings.Where(field => field.Key != "endpoint"), field => Assert.DoesNotContain("private-value", field.Value));
+        Assert.Equal(CaptureOutputFormat.PNG, result.OutputFormat);
+        Assert.True(result.IncludeRegions);
+        Assert.Equal(2.5m, result.RetentionGigabytes);
+
         Assert.Equal($"{SkyCD.SDK.Properties.KnownPropertyKeys.LiveSourceConfiguration}.endpoint", Assert.Single(plugin.SecretPropertiesNames));
     }
 
@@ -472,8 +470,8 @@ public sealed class MotionDetectorTests
     {
         using var workspace = new TestWorkspace();
         var plugin = new MotionDetectorPlugin { EnumerateDevices = () => [] };
-        using var page = Assert.IsType<PluginConfigurationPage>(await plugin.GetFormFieldsForCreateAsync(
-            Assert.Single(plugin.SupportedFolderTypes), "/catalog.skycd", null));
+        using var page = Assert.IsAssignableFrom<ILiveSourceConfigurationArea>(await plugin.CreateConfigurationAreaAsync(
+            Assert.Single(plugin.SupportedFolderTypes), "/catalog.skycd", null, null));
         var form = Assert.IsAssignableFrom<Avalonia.Controls.StackPanel>(page.Content);
         var sourceKind = form.Children.OfType<Avalonia.Controls.ComboBox>().First();
         sourceKind.SelectedIndex = 1;
@@ -481,14 +479,14 @@ public sealed class MotionDetectorTests
         Assert.True(file.IsVisible);
 
         file.FilePath = workspace.Root;
-        Assert.False((await page.AcceptAsync()).Success);
+        Assert.False(await page.ValidateAsync());
 
         file.FilePath = workspace.CreateFile("video.mp4", "fixture");
-        var result = await page.AcceptAsync();
-        Assert.True(result.Success);
-        Assert.Equal(file.FilePath, result.Settings["location"]);
-        Assert.Null(result.Settings["endpoint"]);
-        Assert.Equal(CaptureSourceKinds.File, result.Settings["kind"]);
+        Assert.True(await page.ValidateAsync());
+        var result = Assert.IsType<MotionDetectorSourceConfiguration>(page.Configuration);
+        Assert.Equal(file.FilePath, result.Location);
+        Assert.Null(result.Endpoint);
+        Assert.Equal(CaptureSourceKinds.File, result.Kind);
     }
 
     [Fact]
@@ -496,7 +494,7 @@ public sealed class MotionDetectorTests
     {
         using var workspace = new TestWorkspace();
         var host = new FakeCatalog();
-        var plugin = new MotionDetectorPlugin(host, fileFormats: host, storage: new FakeStorage());
+        var plugin = new MotionDetectorPlugin(host, fileFormats: host, storage: new InMemoryPluginSettingsStorage());
 
         var configuration = Source("source-1");
 
@@ -579,7 +577,7 @@ public sealed class MotionDetectorTests
             DetectorOverlay.DrawRegions(frame, detected);
         }
 
-        var storage = new PluginStateStore(new FakeStorage());
+        var storage = new PluginStateStore(new InMemoryPluginSettingsStorage());
         foreach (var format in Enum.GetValues<CaptureOutputFormat>())
         {
             var output = new CaptureOutputSettings(format, includeRegions);
@@ -786,7 +784,7 @@ public sealed class MotionDetectorTests
     [Fact]
     public async Task OptionsSave_PersistsDefaultsWithoutAnOpenCatalog()
     {
-        var storage = new FakeStorage();
+        var storage = new InMemoryPluginSettingsStorage();
         var plugin = new MotionDetectorPlugin(storage: storage);
         var model = new MotionDetectorOptionsViewModel(plugin);
         Assert.True(model.CanSaveDefaults);
@@ -797,10 +795,9 @@ public sealed class MotionDetectorTests
         model.SelectedDetector = selected;
 
         Assert.NotEqual(DetectorCatalog.BlobTracking, new PluginStateStore(storage).LoadSettings().DetectorId);
-        var result = await model.SaveAsync(new PluginConfigurationRequest { ConfigurationId = "motion-detector" },
-            CancellationToken.None);
-
-        Assert.True(result.Success);
+        Assert.True(model.IsChanged);
+        await model.CommitAsync(CancellationToken.None);
+        Assert.False(model.IsChanged);
         var saved = new PluginStateStore(storage).LoadSettings();
         Assert.Equal(DetectorCatalog.BlobTracking, saved.DetectorId);
         Assert.Equal(12, saved.Parameters["movementPixels"]);
@@ -846,7 +843,9 @@ public sealed class MotionDetectorTests
         public ICatalogItemsCollection Items => this;
         public SkyCD.SDK.Properties.PropertiesCollection Properties { get; } = new();
         public Task SaveAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
-        ICatalog? ICatalogQueryableCollection<ICatalog>.FindById(string id) => id == Id ? this : null;
+        event EventHandler<ICatalog>? IQueryableCollection<ICatalog, string>.Changed { add { } remove { } }
+        event EventHandler<CatalogItem>? IQueryableCollection<CatalogItem, string>.Changed { add { } remove { } }
+        ICatalog? IQueryableCollection<ICatalog, string>.FindById(string id) => id == Id ? this : null;
         Type IQueryable.ElementType => typeof(CatalogItem);
         System.Linq.Expressions.Expression IQueryable.Expression => QueryDocuments().Expression;
         IQueryProvider IQueryable.Provider => QueryDocuments().Provider;
@@ -902,40 +901,4 @@ public sealed class MotionDetectorTests
         }
     }
 
-    private sealed class FakeStorage : IPluginDatabaseService
-    {
-        private readonly Dictionary<string, FakeCollection> collections = new(StringComparer.Ordinal);
-
-        public IPluginCollection OpenCollection(string name)
-        {
-            if (!collections.TryGetValue(name, out var collection))
-            {
-                collection = new FakeCollection(name);
-                collections[name] = collection;
-            }
-
-            return collection;
-        }
-
-        public IPluginTemporaryCollection CreateTemporaryCollection(string name) => new FakeCollection(name);
-
-        private sealed class FakeCollection(string name) : IPluginTemporaryCollection
-        {
-            private readonly Dictionary<string, PluginDocumentRecord> records = new(StringComparer.Ordinal);
-
-            public string Name { get; } = name;
-
-            public PluginDocumentRecord? Get(string id) =>
-                records.TryGetValue(id, out var record) ? record : null;
-
-            public IReadOnlyList<PluginDocumentRecord> GetAll() => records.Values.ToArray();
-
-            public void Upsert(string id, IReadOnlyDictionary<string, object?> fields) =>
-                records[id] = new PluginDocumentRecord(id, fields);
-
-            public void Delete(string id) => records.Remove(id);
-
-            public void Dispose() => records.Clear();
-        }
-    }
 }

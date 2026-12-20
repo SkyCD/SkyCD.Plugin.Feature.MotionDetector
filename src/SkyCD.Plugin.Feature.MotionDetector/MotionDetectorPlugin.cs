@@ -21,7 +21,6 @@ using SkyCD.SDK.Capabilities;
 using ILiveSource = SkyCD.SDK.Capabilities.Sources.ILiveSource;
 using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.Configuration;
-using SkyCD.SDK.Capabilities.Storage;
 using SkyCD.SDK.Capabilities.Logging;
 using SkyCD.SDK.Capabilities.Ui;
 using SkyCD.SDK.Localization;
@@ -52,7 +51,7 @@ public sealed partial class MotionDetectorPlugin : ILiveSource, IHasSecretProper
 
     public MotionDetectorPlugin(ICatalogCollection? catalog = null, ITranslationService? translations = null,
         ILogger? logger = null,
-        IPluginDatabaseService? storage = null, IFileFormatService? fileFormats = null)
+        IPluginDatabaseService? storage = null, IFileFormatService? fileFormats = null, IUserInterfaceService? userInterface = null)
     {
         text = translations;
         this.catalog = catalog;
@@ -60,6 +59,7 @@ public sealed partial class MotionDetectorPlugin : ILiveSource, IHasSecretProper
         this.logger = logger;
         this.storage = storage;
         translations?.RegisterCatalog(Catalogs);
+        ConfigurationPages = new Dictionary<string, IPluginConfigurationPage> { [ProviderIdentifier] = new OptionsPage(this, userInterface) };
     }
 
 
@@ -214,36 +214,31 @@ public sealed partial class MotionDetectorPlugin : ILiveSource, IHasSecretProper
         return Task.CompletedTask;
     }
 
-    /// <inheritdoc />
-    public IReadOnlyList<PluginConfigurationDescriptor> Configurations =>
-        [new(ProviderIdentifier, Get(MotionDetectorKeys.OptionsPage), Order: -40)];
-
-    /// <inheritdoc />
-    public Task<PluginConfigurationPage> CreatePageAsync(PluginConfigurationRequest request,
-        CancellationToken cancellationToken = default)
+    public IReadOnlyDictionary<string, IPluginConfigurationPage> ConfigurationPages { get; }
+    private sealed class OptionsPage(MotionDetectorPlugin plugin, IUserInterfaceService? userInterface) : IPluginConfigurationPage
     {
-        ArgumentNullException.ThrowIfNull(request);
-        cancellationToken.ThrowIfCancellationRequested();
-        if (!request.ConfigurationId.Equals(ProviderIdentifier, StringComparison.OrdinalIgnoreCase))
+        public string Title => plugin.Get(MotionDetectorKeys.OptionsPage);
+        public int Order => -40;
+        public Task OpenAsync(CancellationToken cancellationToken = default) =>
+            userInterface?.AvailableConfigurationPages.TryGetValue($"plugin:SkyCD.Plugin.MotionDetector/{ProviderIdentifier}", out var page) == true
+                ? page.OpenAsync(cancellationToken) : Task.CompletedTask;
+        public Task<IPluginConfigurationPageInstance> CreatePageAsync(CancellationToken cancellationToken = default)
         {
-            return Task.FromResult(new PluginConfigurationPage(
-                () => new TextBlock
-                {
-                    Text = $"Unsupported configuration '{request.ConfigurationId}'.",
-                    TextWrapping = TextWrapping.Wrap
-                },
-                _ => Task.FromResult(new PluginConfigurationResult
-                {
-                    Success = false,
-                    Error = $"Unsupported configuration '{request.ConfigurationId}'."
-                })));
+            cancellationToken.ThrowIfCancellationRequested();
+            return Task.FromResult<IPluginConfigurationPageInstance>(new Instance(new MotionDetectorOptionsViewModel(plugin)));
         }
-
-        var model = new MotionDetectorOptionsViewModel(this);
-        var view = new MotionDetectorOptionsView { DataContext = model };
-        return Task.FromResult(new PluginConfigurationPage(
-            () => view,
-            token => model.SaveAsync(request, token)));
+    }
+    private sealed class Instance(MotionDetectorOptionsViewModel model) : IPluginConfigurationPageInstance
+    {
+        private MotionDetectorOptionsView? view;
+        public object Content => view ??= new MotionDetectorOptionsView { DataContext = model };
+        public bool IsChanged => model.IsChanged;
+        public Task<bool> ValidateAsync(CancellationToken cancellationToken = default)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            return Task.FromResult(true);
+        }
+        public Task CommitAsync(CancellationToken cancellationToken = default) => model.CommitAsync(cancellationToken);
     }
 
     /// <inheritdoc />

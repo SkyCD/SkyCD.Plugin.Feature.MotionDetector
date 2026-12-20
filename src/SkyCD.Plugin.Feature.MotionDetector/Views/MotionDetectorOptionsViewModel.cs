@@ -75,6 +75,8 @@ public sealed partial class DetectorParameterRow : ObservableObject
 public sealed partial class MotionDetectorOptionsViewModel : ObservableObject
 {
     private readonly MotionDetectorPlugin plugin;
+    private SourceDetectorSettings savedDetector;
+    private CaptureOutputSettings savedOutput;
     private readonly Dictionary<string, Dictionary<string, double>> remembered = new(StringComparer.Ordinal);
     private static readonly CaptureFormatChoice[] ImageFormats =
         [new(CaptureOutputFormat.JPEG), new(CaptureOutputFormat.WEBP), new(CaptureOutputFormat.TIFF), new(CaptureOutputFormat.PNG)];
@@ -107,6 +109,8 @@ public sealed partial class MotionDetectorOptionsViewModel : ObservableObject
         SelectedFormat = OutputFormats.Single(choice => choice.Format == output.Format);
         IncludeRegions = output.IncludeRegions;
         RetentionGigabytes = output.RetentionGigabytes;
+        savedDetector = CurrentDetector;
+        savedOutput = CurrentOutput;
     }
 
     public ObservableCollection<DetectorChoice> Detectors { get; } = [];
@@ -184,36 +188,29 @@ public sealed partial class MotionDetectorOptionsViewModel : ObservableObject
         return translated == key ? exception.Message : translated;
     }
 
-    internal async Task<PluginConfigurationResult> SaveAsync(PluginConfigurationRequest request,
-        CancellationToken cancellationToken)
-    {
-        var parameters = Parameters.ToDictionary(row => row.Key, row => row.Value, StringComparer.Ordinal);
-        var current = plugin.GetDetectorSettings();
-        var format = (SelectedFormat is { } selected && OutputFormats.Contains(selected) ? selected : OutputFormats[0]).Format;
-        var output = new CaptureOutputSettings(format, IncludeRegions, Math.Clamp(RetentionGigabytes ?? 10m, 0.01m, 100000m));
-        try
-        {
-            if (CanSaveDefaults && (plugin.GetOutputSettings() != output || current.DetectorId != SelectedDetector?.Id ||
-                                  !current.Parameters.OrderBy(pair => pair.Key)
-                                      .SequenceEqual(parameters.OrderBy(pair => pair.Key))))
-            {
-                await plugin.SaveCaptureSettingsAsync(new SourceDetectorSettings(SelectedDetector?.Id, parameters),
-                    output, cancellationToken);
-            }
+    private SourceDetectorSettings CurrentDetector => new(SelectedDetector?.Id,
+        Parameters.ToDictionary(row => row.Key, row => row.Value, StringComparer.Ordinal));
+    private CaptureOutputSettings CurrentOutput => new(
+        (SelectedFormat is { } selected && OutputFormats.Contains(selected) ? selected : OutputFormats[0]).Format,
+        IncludeRegions, Math.Clamp(RetentionGigabytes ?? 10m, 0.01m, 100000m));
 
-            return new PluginConfigurationResult { Success = true, Settings = request.CurrentSettings };
-        }
-        catch (MotionDetectorSettingsException exception)
+    public bool IsChanged
+    {
+        get
         {
-            return new PluginConfigurationResult
-            {
-                Success = false,
-                Error = DescribeException(MotionDetectorKeys.SettingsException, exception)
-            };
+            var updated = CurrentDetector;
+            return CanSaveDefaults && (savedOutput != CurrentOutput || savedDetector.DetectorId != updated.DetectorId ||
+                !savedDetector.Parameters.OrderBy(pair => pair.Key).SequenceEqual(updated.Parameters.OrderBy(pair => pair.Key)));
         }
-        catch (MotionDetectorSourceException exception)
-        {
-            return new PluginConfigurationResult { Success = false, Error = DescribeException(MotionDetectorKeys.SourceException, exception, exception.Label) };
-        }
+    }
+
+    internal async Task CommitAsync(CancellationToken cancellationToken)
+    {
+        if (!IsChanged) return;
+        var detector = CurrentDetector;
+        var output = CurrentOutput;
+        await plugin.SaveCaptureSettingsAsync(detector, output, cancellationToken);
+        savedDetector = detector;
+        savedOutput = output;
     }
 }
