@@ -1,4 +1,3 @@
-using SkyCD.SDK.Capabilities.Sources;
 using SkyCD.SDK.Services;
 using SkyCD.SDK.Collections;
 using SkyCD.SDK.Models;
@@ -29,7 +28,7 @@ internal sealed class DestinationWatcher : IDisposable
     private const int StableChecks = 20;
 
     private readonly SourceConfiguration source;
-    private readonly ILiveSourceWriter token;
+    private readonly ICatalogCollection catalog;
     private readonly Action<string> report;
     private readonly string? captureDirectory;
     private readonly Lazy<Task<(double Latitude, double Longitude)?>> coordinates;
@@ -42,12 +41,12 @@ internal sealed class DestinationWatcher : IDisposable
     private readonly ILogger? logger;
     private bool disposed;
 
-    public DestinationWatcher(SourceConfiguration source, ILiveSourceWriter token, Action<string> report,
+    public DestinationWatcher(SourceConfiguration source, ICatalogCollection catalog, Action<string> report,
         (double Latitude, double Longitude)? coordinates = null,
         string? captureDirectory = null, CancellationToken catalogToken = default, ILogger? logger = null)
     {
         this.source = source;
-        this.token = token;
+        this.catalog = catalog;
         this.report = report;
         this.captureDirectory = captureDirectory;
         this.logger = logger;
@@ -141,17 +140,18 @@ internal sealed class DestinationWatcher : IDisposable
     {
         try
         {
+            using var repository = catalog.Active;
             await foreach (var (path, expired) in pending.Reader.ReadAllAsync(cancellation.Token).ConfigureAwait(false))
             {
                 try
                 {
                     if (expired)
                     {
-                        await token.DeleteAsync(RecordId(path), cancellation.Token).ConfigureAwait(false);
+                        await repository.Items.DeleteAsync(CatalogItem.GetSourceItemId("SkyCD.Plugin.MotionDetector", source.SourceId, RecordId(path)), cancellation.Token).ConfigureAwait(false);
                     }
                     else if (await BuildAsync(path, cancellation.Token).ConfigureAwait(false) is { } record)
                     {
-                        await token.UpsertAsync(record, cancellation.Token).ConfigureAwait(false);
+                        await repository.Items.UpsertAsync(record.InSourceFolder("SkyCD.Plugin.MotionDetector", source.SourceId), cancellation.Token).ConfigureAwait(false);
                     }
                 }
                 catch (Exception) when (!cancellation.IsCancellationRequested)

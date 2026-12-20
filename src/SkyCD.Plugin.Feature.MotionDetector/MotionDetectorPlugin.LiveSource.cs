@@ -38,13 +38,13 @@ public sealed partial class MotionDetectorPlugin
     public IReadOnlyCollection<string> SupportedFolderTypes { get; } = [SourceType];
     public string[] SecretPropertiesNames => [$"{KnownPropertyKeys.LiveSourceConfiguration}.{ProtectedEndpoint}"];
 
-    public Task<PluginConfigurationPage?> GetFormFieldsForCreateAsync(string folderType, string? catalogPath,
-        string? catalogParentId, CancellationToken cancellationToken = default)
+    public Task<ILiveSourceConfigurationArea> CreateConfigurationAreaAsync(string folderType, string? catalogPath,
+        string? catalogParentId, ILiveSourceConfigurationModel? initialConfiguration, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (folderType != SourceType)
         {
-            return Task.FromResult<PluginConfigurationPage?>(null);
+            throw new ArgumentOutOfRangeException(nameof(folderType), folderType, "Unsupported source type.");
         }
 
         var kinds = GetSourceKinds();
@@ -210,65 +210,55 @@ public sealed partial class MotionDetectorPlugin
             }
         };
 
-        return Task.FromResult<PluginConfigurationPage?>(new(() => fields, async token =>
+        var initial = initialConfiguration as MotionDetectorSourceConfiguration;
+        if (initial is not null)
+        {
+            var index = Array.FindIndex(kinds.ToArray(), item => item.Id == initial.Kind);
+            if (index >= 0) kind.SelectedIndex = index;
+            var endpoint = initial.Endpoint ?? initial.Location;
+            if (SelectedKind().UseDevicePicker) devices.SelectedIndex = Array.FindIndex(cameras.ToArray(), camera => camera.Id == endpoint);
+            else if (SelectedKind().UseFilePicker) location.FilePath = endpoint;
+            else streamLocation.Text = endpoint;
+        }
+        return Task.FromResult<ILiveSourceConfigurationArea>(new ConfigurationArea(fields, initial,
+            () => (SelectedKind().Id, SelectedEndpoint(SelectedKind())), async token =>
         {
             token.ThrowIfCancellationRequested();
             var selected = SelectedKind();
             var endpoint = SelectedEndpoint(selected);
             if (selected.UseFilePicker && !location.TryValidateFile())
             {
-                return new PluginConfigurationResult
-                {
-                    Success = false,
-                    Error = location.ValidationFeedback ?? selected.LocationLabel
-                };
+                status.Text = location.ValidationFeedback ?? selected.LocationLabel;
+                return null;
             }
-
             if (string.IsNullOrWhiteSpace(endpoint) ||
                 CaptureSourceKinds.IsUrl(selected.Id) && !Uri.TryCreate(endpoint, UriKind.Absolute, out _))
             {
-                return new PluginConfigurationResult { Success = false, Error = selected.LocationLabel };
+                status.Text = selected.LocationLabel;
+                return null;
             }
-
             if (previewCompletion is { } previewTask)
             {
                 StopPreview();
-                try
-                {
-                    await previewTask.WaitAsync(token);
-                }
-                catch (Exception) when (!token.IsCancellationRequested)
-                {
-                    // The preview owns its error feedback. A valid capture can still be configured.
-                }
+                try { await previewTask.WaitAsync(token); }
+                catch (Exception) when (!token.IsCancellationRequested) { }
             }
-
             var protectEndpoint = CaptureSourceKinds.IsUrl(selected.Id) &&
                 Uri.TryCreate(endpoint, UriKind.Absolute, out var address) &&
                 (address.UserInfo.Length > 0 || address.Query.Length > 0 || address.Fragment.Length > 0);
             var detector = GetDetectorSettings();
             var output = GetOutputSettings();
-            var configuration = new MotionDetectorSourceConfiguration
+            return new MotionDetectorSourceConfiguration
             {
+                IsEnabled = initial?.IsEnabled ?? true,
                 Kind = selected.Id,
                 Location = protectEndpoint ? null : endpoint,
                 Endpoint = protectEndpoint ? endpoint : null,
-                DetectorId = detector.DetectorId,
-                DetectorParameters = detector.Parameters,
-                OutputFormat = output.Format,
-                IncludeRegions = output.IncludeRegions,
-                RetentionGigabytes = output.RetentionGigabytes
-            };
-            return new PluginConfigurationResult
-            {
-                Success = true,
-                Settings = JsonSerializer.SerializeToElement(configuration, JsonSerializerOptions.Web)
-                    .EnumerateObject().ToDictionary(field => field.Name, field => field.Value.ValueKind switch
-                    {
-                        JsonValueKind.Null => null,
-                        JsonValueKind.String => field.Value.GetString(),
-                        _ => field.Value.GetRawText()
-                    })
+                DetectorId = initial?.DetectorId ?? detector.DetectorId,
+                DetectorParameters = initial?.DetectorParameters ?? detector.Parameters,
+                OutputFormat = initial?.OutputFormat ?? output.Format,
+                IncludeRegions = initial?.IncludeRegions ?? output.IncludeRegions,
+                RetentionGigabytes = initial?.RetentionGigabytes ?? output.RetentionGigabytes
             };
         }, () =>
         {
@@ -278,15 +268,34 @@ public sealed partial class MotionDetectorPlugin
         }));
     }
 
-    public Task RegisterAsync(CatalogItem folder, ILiveSourceWriter token, CancellationToken cancellationToken)
+    private sealed class ConfigurationArea(CaptureSourceSetupView fields, MotionDetectorSourceConfiguration? initial,
+        Func<(string Kind, string? Endpoint)> snapshot, Func<CancellationToken, Task<MotionDetectorSourceConfiguration?>> validate,
+        Action dispose) : ILiveSourceConfigurationArea
+    {
+        private readonly (string Kind, string? Endpoint) original = snapshot();
+        private MotionDetectorSourceConfiguration configuration = initial ?? new();
+        public object Content => fields;
+        public bool IsChanged => original != snapshot();
+        public ILiveSourceConfigurationModel Configuration => configuration;
+        public void Dispose() => dispose();
+        public async Task<bool> ValidateAsync(CancellationToken cancellationToken = default)
+        {
+            var validated = await validate(cancellationToken);
+            if (validated is null) return false;
+            configuration = validated;
+            return true;
+        }
+    }
+
+    public Task RegisterAsync(CatalogItem folder, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         return Task.CompletedTask;
     }
 
-    public Task UnregisterAsync(ILiveSourceWriter token, CancellationToken cancellationToken) => Task.CompletedTask;
+    public Task UnregisterAsync(string folderId, CancellationToken cancellationToken) => Task.CompletedTask;
 
-    public IReadOnlyList<IBackgroundTask> CreateBackgroundTasks(CatalogItem folder, ILiveSourceWriter token)
+    public IReadOnlyList<IBackgroundTask> CreateBackgroundTasks(CatalogItem folder)
     {
         var configuration = folder.Properties.GetValue<MotionDetectorSourceConfiguration>(KnownPropertyKeys.LiveSourceConfiguration);
         if (catalog is null || folder.SourceType != SourceType || configuration is null ||
@@ -307,7 +316,7 @@ public sealed partial class MotionDetectorPlugin
         var detector = new SourceDetectorSettings(detectorId, DetectorCatalog.Normalize(detectorId, configuration.DetectorParameters));
         var output = new CaptureOutputSettings(configuration.OutputFormat, configuration.IncludeRegions, configuration.RetentionGigabytes);
         var source = new SourceConfiguration(folder.Id, kindId, location, destination, folder.Name, folder.Name);
-        return [new CaptureSourceRunner(source, () => detector, token, Report,
+        return [new CaptureSourceRunner(source, () => detector, catalog, Report,
             output: output, reportDiskFull: path => _ = ShowDiskFullAsync(path), logger: logger)];
     }
 }
