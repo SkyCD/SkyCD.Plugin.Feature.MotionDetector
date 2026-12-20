@@ -2,112 +2,62 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Text.Json;
 using SkyCD.Plugin.Feature.MotionDetector.Detectors;
 using SkyCD.Plugin.Feature.MotionDetector.Models;
-using SkyCD.SDK.Capabilities.Storage;
+using SkyCD.SDK.Collections;
 using SkyCD.SDK.Services;
 
 namespace SkyCD.Plugin.Feature.MotionDetector.Configuration;
 
-/// <summary>
-/// Stores defaults for newly configured sources in the plugin database.
-/// </summary>
+/// <summary>Stores defaults for newly configured sources in the typed plugin collection.</summary>
 internal sealed class PluginStateStore(IPluginDatabaseService storage)
 {
-    private const string SettingsCollection = "settings";
     private const string SettingsId = "detector-settings";
-    private const string ParameterPrefix = "param.";
+    private IPluginCollection<CaptureDefaultsRecord, string> Records => storage.GetCollection<CaptureDefaultsRecord, string>("settings");
 
     public SourceDetectorSettings LoadSettings()
     {
-        var record = storage.OpenCollection(SettingsCollection).Get(SettingsId);
-        if (record is null)
-        {
-            return DefaultSettings();
-        }
+        var record = Records.FindById(SettingsId);
+        if (record is null || !DetectorCatalog.Specs.Any(spec => spec.Id == record.DetectorId)) return DefaultSettings();
+        var parameters = record.Parameters ?? ReadLegacyParameters(record.LegacyFields);
+        return new SourceDetectorSettings(record.DetectorId, DetectorCatalog.Normalize(record.DetectorId, parameters));
+    }
 
-        var detectorId = ReadString(record.Fields, "DetectorId");
+    private static Dictionary<string, double> ReadLegacyParameters(Dictionary<string, JsonElement>? fields)
+    {
         var parameters = new Dictionary<string, double>(StringComparer.Ordinal);
-        foreach (var (key, value) in record.Fields)
+        foreach (var (key, value) in fields ?? [])
         {
-            if (key.StartsWith(ParameterPrefix, StringComparison.Ordinal) && TryReadDouble(value, out var number))
-            {
-                parameters[key[ParameterPrefix.Length..]] = number;
-            }
+            if (key.StartsWith("param.", StringComparison.Ordinal) &&
+                double.TryParse(value.ToString(), NumberStyles.Float, CultureInfo.InvariantCulture, out var number))
+                parameters[key[6..]] = number;
         }
-
-        if (!DetectorCatalog.Specs.Any(spec => spec.Id == detectorId))
-        {
-            return DefaultSettings();
-        }
-
-        return new SourceDetectorSettings(detectorId, DetectorCatalog.Normalize(detectorId, parameters));
+        return parameters;
     }
 
     public CaptureOutputSettings LoadOutputSettings()
     {
-        var fields = storage.OpenCollection(SettingsCollection).Get(SettingsId)?.Fields;
-        if (fields is null)
-        {
-            return new CaptureOutputSettings();
-        }
-
-        var format = Enum.TryParse<CaptureOutputFormat>(ReadString(fields, "OutputFormat"), out var parsed) &&
-                     Enum.IsDefined(parsed)
-            ? parsed : CaptureOutputFormat.JPEG;
-        var includeRegions = bool.TryParse(ReadString(fields, "IncludeRegions"), out var enabled) && enabled;
-        var gigabytes = decimal.TryParse(ReadString(fields, "RetentionGigabytes"), NumberStyles.Number,
-            CultureInfo.InvariantCulture, out var size) ? Math.Clamp(size, 0.01m, 100000m) : 10m;
-        return new CaptureOutputSettings(format, includeRegions, gigabytes);
+        var record = Records.FindById(SettingsId);
+        if (record is null) return new CaptureOutputSettings();
+        var format = Enum.IsDefined(record.OutputFormat) ? record.OutputFormat : CaptureOutputFormat.JPEG;
+        return new CaptureOutputSettings(format, record.IncludeRegions, Math.Clamp(record.RetentionGigabytes, 0.01m, 100000m));
     }
 
     public void SaveSettings(SourceDetectorSettings settings, CaptureOutputSettings? output = null)
     {
         ArgumentNullException.ThrowIfNull(settings);
         output ??= LoadOutputSettings();
-        var fields = new Dictionary<string, object?>(StringComparer.Ordinal)
+        Records[SettingsId] = new CaptureDefaultsRecord
         {
-            ["DetectorId"] = settings.DetectorId,
-            ["OutputFormat"] = output.Format.ToString(),
-            ["IncludeRegions"] = output.IncludeRegions,
-            ["RetentionGigabytes"] = output.RetentionGigabytes.ToString(CultureInfo.InvariantCulture)
+            DetectorId = settings.DetectorId,
+            Parameters = new Dictionary<string, double>(DetectorCatalog.Normalize(settings.DetectorId, settings.Parameters)),
+            OutputFormat = output.Format,
+            IncludeRegions = output.IncludeRegions,
+            RetentionGigabytes = output.RetentionGigabytes
         };
-        foreach (var (key, value) in DetectorCatalog.Normalize(settings.DetectorId, settings.Parameters))
-        {
-            fields[ParameterPrefix + key] = value;
-        }
-
-        storage.OpenCollection(SettingsCollection).Upsert(SettingsId, fields);
     }
 
     public static SourceDetectorSettings DefaultSettings() =>
-        new(DetectorCatalog.FrameDifference,
-            DetectorCatalog.Normalize(DetectorCatalog.FrameDifference, stored: null));
-
-    private static string? ReadString(IReadOnlyDictionary<string, object?> fields, string key) =>
-        fields.TryGetValue(key, out var value) ? value?.ToString() : null;
-
-    private static bool TryReadDouble(object? value, out double result)
-    {
-        switch (value)
-        {
-            case double number:
-                result = number;
-                return true;
-            case float number:
-                result = number;
-                return true;
-            case int number:
-                result = number;
-                return true;
-            case long number:
-                result = number;
-                return true;
-            case string text:
-                return double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out result);
-            default:
-                result = 0;
-                return false;
-        }
-    }
+        new(DetectorCatalog.FrameDifference, DetectorCatalog.Normalize(DetectorCatalog.FrameDifference, stored: null));
 }
