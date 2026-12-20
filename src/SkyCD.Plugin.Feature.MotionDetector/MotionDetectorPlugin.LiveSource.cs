@@ -287,15 +287,15 @@ public sealed partial class MotionDetectorPlugin
         }
     }
 
-    public Task RegisterAsync(CatalogItem folder, ICatalogMediaToken token, CancellationToken cancellationToken)
+    public Task RegisterAsync(CatalogItem folder, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         return Task.CompletedTask;
     }
 
-    public Task UnregisterAsync(ICatalogMediaToken token, CancellationToken cancellationToken) => Task.CompletedTask;
+    public Task UnregisterAsync(string folderId, CancellationToken cancellationToken) => Task.CompletedTask;
 
-    public IReadOnlyList<IBackgroundTask> CreateBackgroundTasks(CatalogItem folder, ICatalogMediaToken token)
+    public IReadOnlyList<IBackgroundTask> CreateBackgroundTasks(CatalogItem folder)
     {
         var configuration = folder.Properties.GetValue<MotionDetectorSourceConfiguration>(KnownPropertyKeys.LiveSourceConfiguration);
         if (catalog is null || folder.SourceType != SourceType || configuration is null ||
@@ -316,7 +316,7 @@ public sealed partial class MotionDetectorPlugin
         var detector = new SourceDetectorSettings(detectorId, DetectorCatalog.Normalize(detectorId, configuration.DetectorParameters));
         var output = new CaptureOutputSettings(configuration.OutputFormat, configuration.IncludeRegions, configuration.RetentionGigabytes);
         var source = new SourceConfiguration(folder.Id, kindId, location, destination, folder.Name, folder.Name);
-        return [new CaptureSourceRunner(source, () => detector, catalog, token, Report,
+        return [new CaptureSourceRunner(source, () => detector, catalog, Report,
             output: output, reportDiskFull: path => _ = ShowDiskFullAsync(path), logger: logger)];
     }
 }

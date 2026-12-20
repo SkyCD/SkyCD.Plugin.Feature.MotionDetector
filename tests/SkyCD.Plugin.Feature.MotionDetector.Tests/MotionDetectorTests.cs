@@ -364,29 +364,27 @@ public sealed class MotionDetectorTests
                 }
             }
         };
-        var first = new FakeToken();
-        var second = new FakeToken();
 
-        await plugin.RegisterAsync(folder, first, CancellationToken.None);
-        await using (await TestBackgroundTasks.AttachAsync(Assert.Single(plugin.CreateBackgroundTasks(folder, first))))
+        await plugin.RegisterAsync(folder, CancellationToken.None);
+        await using (await TestBackgroundTasks.AttachAsync(Assert.Single(plugin.CreateBackgroundTasks(folder))))
         {
             await host.ImportedFrame.Task.WaitAsync(TimeSpan.FromSeconds(10));
-            Assert.Same(first, host.LastToken);
+            Assert.Equal(folder.Id, host.LastFolderId);
         }
 
-        await plugin.UnregisterAsync(first, CancellationToken.None);
+        await plugin.UnregisterAsync(folder.Id, CancellationToken.None);
         var next = host.NextFrame();
         var idle = Task.Delay(1500);
         Assert.Same(idle, await Task.WhenAny(next, idle));
 
-        await plugin.RegisterAsync(folder, second, CancellationToken.None);
-        await using (await TestBackgroundTasks.AttachAsync(Assert.Single(plugin.CreateBackgroundTasks(folder, second))))
+        await plugin.RegisterAsync(folder, CancellationToken.None);
+        await using (await TestBackgroundTasks.AttachAsync(Assert.Single(plugin.CreateBackgroundTasks(folder))))
         {
             await next.WaitAsync(TimeSpan.FromSeconds(10));
-            Assert.Same(second, host.LastToken);
+            Assert.Equal(folder.Id, host.LastFolderId);
         }
 
-        await plugin.UnregisterAsync(second, CancellationToken.None);
+        await plugin.UnregisterAsync(folder.Id, CancellationToken.None);
     }
 
     [Fact]
@@ -400,7 +398,7 @@ public sealed class MotionDetectorTests
             DestinationFolder = workspace.Root
         };
         var coordinates = (Latitude: 60.37364, Longitude: 5.339726);
-        using var watcher = new DestinationWatcher(source, host, new FakeToken(), _ => { }, coordinates);
+        using var watcher = new DestinationWatcher(source, host, _ => { }, coordinates);
 
         Assert.True(NativeOpenCv.EnsureLoaded());
         using var image = new Mat(32, 48, MatType.CV_8UC3, new Scalar(25, 50, 100));
@@ -607,7 +605,7 @@ public sealed class MotionDetectorTests
         var source = new SourceConfiguration("runner", kind, location, workspace.Root, "Motion", "Motion");
         var host = new FakeCatalog { OpenedCatalogPath = "catalog" };
         var output = new CaptureOutputSettings(format);
-        var runner = new CaptureSourceRunner(source, PluginStateStore.DefaultSettings, host, new FakeToken(), _ => { },
+        var runner = new CaptureSourceRunner(source, PluginStateStore.DefaultSettings, host, _ => { },
             coordinates: (0, 0), output: output);
         await using var registration = await TestBackgroundTasks.AttachAsync(runner);
         var final = await host.ImportedFrame.Task.WaitAsync(TimeSpan.FromSeconds(10));
@@ -833,7 +831,6 @@ public sealed class MotionDetectorTests
     private static SourceConfiguration Source(string id) =>
         new(id, CaptureSourceKinds.JpegUrl, "http://camera.local/frame.jpg", @"D:\captures", "Motion", id);
 
-    private sealed class FakeToken : ICatalogMediaToken;
 
     private sealed class FakeCatalog : ICatalogCollection, ICatalog, ICatalogItemsCollection, IFileFormatService
     {
@@ -841,6 +838,7 @@ public sealed class MotionDetectorTests
         public ICatalog Active => this;
         public ICatalog CreateTemporary() => throw new NotSupportedException();
         public ICatalogItemsCollection Items => this;
+
         public SkyCD.SDK.Properties.PropertiesCollection Properties { get; } = new();
         public Task SaveAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
         event EventHandler<ICatalog>? IQueryableCollection<ICatalog, string>.Changed { add { } remove { } }
@@ -864,7 +862,7 @@ public sealed class MotionDetectorTests
         public IFileWriter GetWriter(string formatId) => throw new NotSupportedException();
 
         public string? OpenedCatalogPath { get; set; }
-        public ICatalogMediaToken? LastToken { get; private set; }
+        public string? LastFolderId { get; private set; }
 
         public TaskCompletionSource<CatalogItem> ImportedFrame { get; private set; } =
             new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -885,19 +883,19 @@ public sealed class MotionDetectorTests
         public Task ReplaceAsync(IAsyncEnumerable<CatalogItem> documents,
             CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
-        public Task UpsertAsync(ICatalogMediaToken token, CatalogItem record, CancellationToken cancellationToken = default)
+        public Task UpsertAsync(CatalogItem record, CancellationToken cancellationToken = default)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            LastToken = token;
+            LastFolderId = record.ParentId;
             ImportedFrame.TrySetResult(record);
             return Task.CompletedTask;
         }
 
-        public Task DeleteAsync(ICatalogMediaToken token, string sourceRecordId,
+        public Task<bool> DeleteAsync(string sourceRecordId,
             CancellationToken cancellationToken = default)
         {
             DeletedFrame.TrySetResult(sourceRecordId);
-            return Task.CompletedTask;
+            return Task.FromResult(true);
         }
     }
 

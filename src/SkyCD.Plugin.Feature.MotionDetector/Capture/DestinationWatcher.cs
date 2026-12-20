@@ -7,6 +7,9 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
+using SkyCD.SDK.Properties;
 using System.Threading;
 using System.Threading.Channels;
 using System.Threading.Tasks;
@@ -29,7 +32,6 @@ internal sealed class DestinationWatcher : IDisposable
 
     private readonly SourceConfiguration source;
     private readonly ICatalogCollection catalog;
-    private readonly ICatalogMediaToken token;
     private readonly Action<string> report;
     private readonly string? captureDirectory;
     private readonly Lazy<Task<(double Latitude, double Longitude)?>> coordinates;
@@ -42,13 +44,12 @@ internal sealed class DestinationWatcher : IDisposable
     private readonly ILogger? logger;
     private bool disposed;
 
-    public DestinationWatcher(SourceConfiguration source, ICatalogCollection catalog, ICatalogMediaToken token, Action<string> report,
+    public DestinationWatcher(SourceConfiguration source, ICatalogCollection catalog, Action<string> report,
         (double Latitude, double Longitude)? coordinates = null,
         string? captureDirectory = null, CancellationToken catalogToken = default, ILogger? logger = null)
     {
         this.source = source;
         this.catalog = catalog;
-        this.token = token;
         this.report = report;
         this.captureDirectory = captureDirectory;
         this.logger = logger;
@@ -142,18 +143,18 @@ internal sealed class DestinationWatcher : IDisposable
     {
         try
         {
+            using var repository = catalog.Active;
             await foreach (var (path, expired) in pending.Reader.ReadAllAsync(cancellation.Token).ConfigureAwait(false))
             {
                 try
                 {
-                    using var repository = catalog.Active;
                     if (expired)
                     {
-                        await repository.Items.DeleteAsync(token, RecordId(path), cancellation.Token).ConfigureAwait(false);
+                        await repository.Items.DeleteAsync(CatalogId(RecordId(path)), cancellation.Token).ConfigureAwait(false);
                     }
                     else if (await BuildAsync(path, cancellation.Token).ConfigureAwait(false) is { } record)
                     {
-                        await repository.Items.UpsertAsync(token, record, cancellation.Token).ConfigureAwait(false);
+                        await repository.Items.UpsertAsync(record, cancellation.Token).ConfigureAwait(false);
                     }
                 }
                 catch (Exception) when (!cancellation.IsCancellationRequested)
@@ -171,6 +172,14 @@ internal sealed class DestinationWatcher : IDisposable
 
     private string RecordId(string path) => Path.GetRelativePath(source.DestinationFolder, path)
         .Replace(Path.DirectorySeparatorChar, '/');
+
+    private string CatalogId(string sourceRecordId)
+    {
+        const string pluginId = "SkyCD.Plugin.MotionDetector";
+        var folderId = source.SourceId;
+        var identity = $"4:live{pluginId.Length}:{pluginId}{folderId.Length}:{folderId}{sourceRecordId.Length}:{sourceRecordId}";
+        return "source-" + Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(identity)));
+    }
 
     private async Task<CatalogItem?> BuildAsync(string path, CancellationToken cancellationToken)
     {
@@ -194,8 +203,11 @@ internal sealed class DestinationWatcher : IDisposable
             properties["GPSLongitude"] = location.Longitude.ToString("R", CultureInfo.InvariantCulture);
         }
 
-        return new CatalogItem(RecordId(info.FullName), info.Name, CatalogItemKind.File)
+        var sourceRecordId = RecordId(info.FullName);
+        properties[KnownPropertyKeys.LiveSourceRecordId] = sourceRecordId;
+        return new CatalogItem(CatalogId(sourceRecordId), info.Name, CatalogItemKind.File)
         {
+            ParentId = source.SourceId,
             SourceFilePath = info.FullName,
             Size = info.Length,
             Properties = new SkyCD.SDK.Properties.PropertiesCollection(properties),
