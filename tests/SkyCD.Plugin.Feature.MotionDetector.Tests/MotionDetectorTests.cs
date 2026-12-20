@@ -1,3 +1,4 @@
+using SkyCD.SDK.Capabilities.Sources;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.SDK.Collections;
 using SkyCD.SDK.Models;
@@ -364,8 +365,8 @@ public sealed class MotionDetectorTests
                 }
             }
         };
-        var first = new FakeToken();
-        var second = new FakeToken();
+        var first = new FakeToken(host);
+        var second = new FakeToken(host);
 
         await plugin.RegisterAsync(folder, first, CancellationToken.None);
         await using (await TestBackgroundTasks.AttachAsync(Assert.Single(plugin.CreateBackgroundTasks(folder, first))))
@@ -400,7 +401,7 @@ public sealed class MotionDetectorTests
             DestinationFolder = workspace.Root
         };
         var coordinates = (Latitude: 60.37364, Longitude: 5.339726);
-        using var watcher = new DestinationWatcher(source, host, new FakeToken(), _ => { }, coordinates);
+        using var watcher = new DestinationWatcher(source, new FakeToken(host), _ => { }, coordinates);
 
         Assert.True(NativeOpenCv.EnsureLoaded());
         using var image = new Mat(32, 48, MatType.CV_8UC3, new Scalar(25, 50, 100));
@@ -609,7 +610,7 @@ public sealed class MotionDetectorTests
         var source = new SourceConfiguration("runner", kind, location, workspace.Root, "Motion", "Motion");
         var host = new FakeCatalog { OpenedCatalogPath = "catalog" };
         var output = new CaptureOutputSettings(format);
-        var runner = new CaptureSourceRunner(source, PluginStateStore.DefaultSettings, host, new FakeToken(), _ => { },
+        var runner = new CaptureSourceRunner(source, PluginStateStore.DefaultSettings, new FakeToken(host), _ => { },
             coordinates: (0, 0), output: output);
         await using var registration = await TestBackgroundTasks.AttachAsync(runner);
         var final = await host.ImportedFrame.Task.WaitAsync(TimeSpan.FromSeconds(10));
@@ -836,7 +837,11 @@ public sealed class MotionDetectorTests
     private static SourceConfiguration Source(string id) =>
         new(id, CaptureSourceKinds.JpegUrl, "http://camera.local/frame.jpg", @"D:\captures", "Motion", id);
 
-    private sealed class FakeToken : ICatalogMediaToken;
+    private sealed class FakeToken(FakeCatalog catalog) : ILiveSourceWriter
+    {
+        public Task UpsertAsync(CatalogItem record, CancellationToken cancellationToken = default) => catalog.UpsertAsync(this, record, cancellationToken);
+        public Task DeleteAsync(string sourceRecordId, CancellationToken cancellationToken = default) => catalog.DeleteAsync(this, sourceRecordId, cancellationToken);
+    }
 
     private sealed class FakeCatalog : ICatalogCollection, ICatalog, ICatalogItemsCollection, IFileFormatService
     {
@@ -865,7 +870,7 @@ public sealed class MotionDetectorTests
         public IFileWriter GetWriter(string formatId) => throw new NotSupportedException();
 
         public string? OpenedCatalogPath { get; set; }
-        public ICatalogMediaToken? LastToken { get; private set; }
+        public ILiveSourceWriter? LastToken { get; private set; }
 
         public TaskCompletionSource<CatalogItem> ImportedFrame { get; private set; } =
             new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -886,7 +891,7 @@ public sealed class MotionDetectorTests
         public Task ReplaceAsync(IAsyncEnumerable<CatalogItem> documents,
             CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
-        public Task UpsertAsync(ICatalogMediaToken token, CatalogItem record, CancellationToken cancellationToken = default)
+        public Task UpsertAsync(ILiveSourceWriter token, CatalogItem record, CancellationToken cancellationToken = default)
         {
             cancellationToken.ThrowIfCancellationRequested();
             LastToken = token;
@@ -894,7 +899,7 @@ public sealed class MotionDetectorTests
             return Task.CompletedTask;
         }
 
-        public Task DeleteAsync(ICatalogMediaToken token, string sourceRecordId,
+        public Task DeleteAsync(ILiveSourceWriter token, string sourceRecordId,
             CancellationToken cancellationToken = default)
         {
             DeletedFrame.TrySetResult(sourceRecordId);

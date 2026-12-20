@@ -1,3 +1,4 @@
+using SkyCD.SDK.Capabilities.Sources;
 using SkyCD.SDK.Services;
 using SkyCD.SDK.Collections;
 using SkyCD.SDK.Models;
@@ -28,8 +29,7 @@ internal sealed class DestinationWatcher : IDisposable
     private const int StableChecks = 20;
 
     private readonly SourceConfiguration source;
-    private readonly ICatalogCollection catalog;
-    private readonly ICatalogMediaToken token;
+    private readonly ILiveSourceWriter token;
     private readonly Action<string> report;
     private readonly string? captureDirectory;
     private readonly Lazy<Task<(double Latitude, double Longitude)?>> coordinates;
@@ -42,12 +42,11 @@ internal sealed class DestinationWatcher : IDisposable
     private readonly ILogger? logger;
     private bool disposed;
 
-    public DestinationWatcher(SourceConfiguration source, ICatalogCollection catalog, ICatalogMediaToken token, Action<string> report,
+    public DestinationWatcher(SourceConfiguration source, ILiveSourceWriter token, Action<string> report,
         (double Latitude, double Longitude)? coordinates = null,
         string? captureDirectory = null, CancellationToken catalogToken = default, ILogger? logger = null)
     {
         this.source = source;
-        this.catalog = catalog;
         this.token = token;
         this.report = report;
         this.captureDirectory = captureDirectory;
@@ -146,14 +145,13 @@ internal sealed class DestinationWatcher : IDisposable
             {
                 try
                 {
-                    using var repository = catalog.Active;
                     if (expired)
                     {
-                        await repository.Items.DeleteAsync(token, RecordId(path), cancellation.Token).ConfigureAwait(false);
+                        await token.DeleteAsync(RecordId(path), cancellation.Token).ConfigureAwait(false);
                     }
                     else if (await BuildAsync(path, cancellation.Token).ConfigureAwait(false) is { } record)
                     {
-                        await repository.Items.UpsertAsync(token, record, cancellation.Token).ConfigureAwait(false);
+                        await token.UpsertAsync(record, cancellation.Token).ConfigureAwait(false);
                     }
                 }
                 catch (Exception) when (!cancellation.IsCancellationRequested)

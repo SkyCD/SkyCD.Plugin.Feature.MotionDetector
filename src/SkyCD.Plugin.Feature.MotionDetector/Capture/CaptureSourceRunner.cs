@@ -1,3 +1,4 @@
+using SkyCD.SDK.Capabilities.Sources;
 using SkyCD.SDK.Services;
 using SkyCD.SDK.Collections;
 using SkyCD.SDK.Plugins;
@@ -32,8 +33,7 @@ internal sealed class CaptureSourceRunner : IBackgroundTask
 
     private readonly SourceConfiguration source;
     private readonly Func<SourceDetectorSettings> settings;
-    private readonly ICatalogCollection catalog;
-    private readonly ICatalogMediaToken token;
+    private readonly ILiveSourceWriter token;
     private readonly Action<string> report;
     private readonly (double Latitude, double Longitude)? coordinates;
     private readonly CaptureOutputSettings output;
@@ -48,14 +48,13 @@ internal sealed class CaptureSourceRunner : IBackgroundTask
     private string? lastReported;
 
     public CaptureSourceRunner(SourceConfiguration source, Func<SourceDetectorSettings> settings,
-        ICatalogCollection catalog, ICatalogMediaToken token, Action<string> report,
+        ILiveSourceWriter token, Action<string> report,
         (double Latitude, double Longitude)? coordinates = null, CaptureOutputSettings? output = null,
         Action<string>? reportDiskFull = null,
         ILogger? logger = null)
     {
         this.source = source;
         this.settings = settings;
-        this.catalog = catalog;
         this.token = token;
         this.report = report;
         this.coordinates = coordinates;
@@ -81,7 +80,7 @@ internal sealed class CaptureSourceRunner : IBackgroundTask
         {
             Directory.CreateDirectory(captureDirectory);
             CaptureRetention.EnsureRegularDirectory(captureDirectory);
-            watcher = new DestinationWatcher(source, catalog, token, Report, coordinates, captureDirectory,
+            watcher = new DestinationWatcher(source, token, Report, coordinates, captureDirectory,
                 cancellationToken, logger);
         }
         catch (Exception exception) when (exception is System.IO.IOException or UnauthorizedAccessException
