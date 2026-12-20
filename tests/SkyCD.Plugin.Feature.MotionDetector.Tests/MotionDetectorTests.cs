@@ -100,13 +100,13 @@ public sealed class MotionDetectorTests
     public void Translations_NameEveryDetectorInBothLanguages()
     {
         var catalog = LocalizationCatalogTests.RegisteredCatalog();
-        Assert.Equivalent(new[] { "en", "lt" }, catalog.GetSupportedCultures());
-        var catalogs = catalog.GetSupportedCultures().ToDictionary(culture => culture,
+        Assert.Equivalent(new[] { "en", "lt" }, catalog.SupportedCultures);
+        var catalogs = catalog.SupportedCultures.ToDictionary(culture => culture,
             culture => LocalizationCatalogTests.ParseCatalog(catalog.GetCatalog(culture)!));
         Assert.Equal(catalogs["en"].Keys.Order(StringComparer.Ordinal), catalogs["lt"].Keys.Order(StringComparer.Ordinal));
         Assert.All(catalogs["lt"].Values, value => Assert.False(string.IsNullOrWhiteSpace(value)));
 
-        foreach (var culture in catalog.GetSupportedCultures())
+        foreach (var culture in catalog.SupportedCultures)
         {
             var yaml = catalog.GetCatalog(culture)!;
             foreach (var spec in DetectorCatalog.Specs)
