@@ -146,7 +146,11 @@ foreach (var scenario in new[] { "success", "retry", "alpha-tag", "invalid-tag",
             {
                 FeedRelease("v3.0.0", assetVersions: ["3.0.0.1", "3.0.0.3", "3.0.0.6"]),
                 FeedRelease("v3.0.8", assetVersions: ["3.0.8"]),
+                FeedRelease("v3.0.0-alpha.2", assetVersions: ["3.0.0-alpha.2.1", "3.0.0-alpha.2.3", "3.0.0-alpha.2.6"]),
                 FeedRelease("v3.0.0-alpha.10", assetVersions: ["3.0.0-alpha.10"]),
+                FeedRelease("v3.0.0-alpha.13", assetVersions: ["3.0.0-alpha.13"]),
+                FeedRelease("v3.0.2-alpha.1", assetVersions: ["3.0.2-alpha.1"]),
+                FeedRelease("v3.0.2", assetVersions: ["3.0.2"]),
                 FeedRelease("v3.0.9", draft: true, assetVersions: ["3.0.9"]),
                 FeedRelease("v3.0.2-preview", assetVersions: ["3.0.2-preview"]),
                 FeedRelease("v3.0.7", prerelease: true, assetVersions: ["3.0.7"]),
@@ -158,16 +162,20 @@ foreach (var scenario in new[] { "success", "retry", "alpha-tag", "invalid-tag",
         using var registration = JsonDocument.Parse(File.ReadAllText(Path.Combine(site, "registration", "skycd.plugin.feature.motiondetector", "index.json")));
         var items = registration.RootElement.GetProperty("items")[0].GetProperty("items").EnumerateArray().ToArray();
         var feedVersions = items.Select(item => item.GetProperty("catalogEntry").GetProperty("version").GetString()!).ToArray();
-        Assert(feedVersions.SequenceEqual(new[] { "3.0.0-alpha.10", "3.0.0.1", "3.0.0.3", "3.0.0.6", "3.0.8" }),
+        Assert(feedVersions.SequenceEqual(new[] { "3.0.0-alpha.2.1", "3.0.0-alpha.2.3", "3.0.0-alpha.2.6", "3.0.0-alpha.10", "3.0.0-alpha.13", "3.0.0.1", "3.0.0.3", "3.0.0.6", "3.0.2-alpha.1", "3.0.2", "3.0.8" }),
             "Unexpected feed order: " + string.Join(",", feedVersions));
-        Assert(items[0].GetProperty("packageContent").GetString()!.EndsWith("SkyCD.Plugin.Feature.MotionDetector.3.0.0-alpha.10.nupkg", StringComparison.Ordinal), "Prerelease asset URL is missing.");
+        Assert(items[0].GetProperty("packageContent").GetString()!.EndsWith("SkyCD.Plugin.Feature.MotionDetector.3.0.0-alpha.2.1.nupkg", StringComparison.Ordinal), "Prerelease asset URL is missing.");
         Assert(items[^1].GetProperty("packageContent").GetString()!.EndsWith("SkyCD.Plugin.Feature.MotionDetector.3.0.8.nupkg", StringComparison.Ordinal), "Universal asset URL is missing.");
         using var plugins = JsonDocument.Parse(File.ReadAllText(Path.Combine(site, "plugins.json")));
         var pluginReleases = plugins.RootElement.GetProperty("packages")[0].GetProperty("releases").EnumerateArray().ToArray();
-        Assert(pluginReleases.Length == 5, "Unexpected plugins.json release count: " + pluginReleases.Length);
+        Assert(pluginReleases.Length == 11, "Unexpected plugins.json release count: " + pluginReleases.Length);
         Assert(pluginReleases[0].GetProperty("version").GetString() == "3.0.8" && pluginReleases[0].GetProperty("minHostVersion").GetString() == "3.0.3", "Latest plugins.json entry is wrong.");
-        Assert(pluginReleases[^1].GetProperty("version").GetString() == "3.0.0-alpha.10" && pluginReleases[^1].GetProperty("minHostVersion").GetString() == "3.0.1", "Prerelease plugins.json entry is wrong.");
-        Assert(pluginReleases[^1].GetProperty("platforms").GetArrayLength() == 3, "Prerelease entry lost its platform list.");
+        var latestAlpha = pluginReleases.Single(entry => entry.GetProperty("version").GetString() == "3.0.0-alpha.13");
+        Assert(latestAlpha.GetProperty("minHostVersion").GetString() == "3.0.1" && latestAlpha.GetProperty("platforms").GetArrayLength() == 3, "Current prerelease entry is wrong.");
+        var retaggedUniversal = pluginReleases.Single(entry => entry.GetProperty("version").GetString() == "3.0.0-alpha.10");
+        Assert(retaggedUniversal.GetProperty("minHostVersion").GetString() == "3.0.3", "Retagged universal entry lost its host floor.");
+        var retaggedPlatform = pluginReleases.Single(entry => entry.GetProperty("version").GetString() == "3.0.0-alpha.2.1");
+        Assert(retaggedPlatform.GetProperty("minHostVersion").GetString() == "3.0.0" && retaggedPlatform.GetProperty("platforms")[0].GetString() == "win-x64", "Retagged platform entry is wrong.");
         var legacy = pluginReleases.Single(entry => entry.GetProperty("version").GetString() == "3.0.0.1");
         Assert(legacy.GetProperty("minHostVersion").GetString() == "3.0.0" && legacy.GetProperty("platforms").GetArrayLength() == 1, "Legacy plugins.json entry is wrong.");
         Console.WriteLine("PASS feed tool: prerelease and legacy layouts");

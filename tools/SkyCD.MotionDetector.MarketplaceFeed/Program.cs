@@ -47,24 +47,23 @@ foreach (var page in releases.RootElement.EnumerateArray())
         if (universalName is not null)
         {
             var version = universalAsset.Match(universalName).Groups["version"].Value;
-            var minHostVersion = Version.Parse(version.Split('-')[0]) >= new Version(3, 0, 8) ? "3.0.3" : "3.0.1";
+            // Preserve the host floor of the retagged 3.0.8 and 3.0.9 releases.
+            var minHostVersion = Version.Parse(version.Split('-')[0]) >= new Version(3, 0, 8)
+                || version is "3.0.0-alpha.9" or "3.0.0-alpha.10" ? "3.0.3" : "3.0.1";
             packages[version] = (platforms.Values.ToArray(), assets[universalName], minHostVersion);
             continue;
         }
 
-        // The legacy per-platform layout predates prereleases: only stable tags used it and every
-        // asset name embeds the tag version, so the tag remains the version source there.
-        if (!Regex.IsMatch(tag, @"^v3\.[0-9]+\.[0-9]+$"))
-            continue;
-
-        var tagVersion = Version.Parse(tag[1..]);
+        // The historical per-platform packages append their platform code to the release version.
+        // Retagged alpha releases retain that layout with a numeric prerelease identifier.
+        var tagVersion = tag[1..];
         var expected = platforms.Select(platform =>
-            (Version: new Version(tagVersion.Major, tagVersion.Minor, tagVersion.Build, platform.Key), Platform: platform.Value)).ToArray();
+            (Version: $"{tagVersion}.{platform.Key}", Platform: platform.Value)).ToArray();
         if (expected.Any(entry => !assets.ContainsKey($"{Package}.{entry.Version}.nupkg")))
             continue;
 
         foreach (var entry in expected)
-            packages[entry.Version.ToString()] = ([entry.Platform], assets[$"{Package}.{entry.Version}.nupkg"], "3.0.0");
+            packages[entry.Version] = ([entry.Platform], assets[$"{Package}.{entry.Version}.nupkg"], "3.0.0");
     }
 }
 
@@ -139,9 +138,9 @@ sealed class FeedVersionComparer : IComparer<string>
         var leftSuffix = SplitSuffix(left);
         var rightSuffix = SplitSuffix(right);
         if (leftSuffix is null)
-            return rightSuffix is null ? 0 : -1;
+            return rightSuffix is null ? 0 : 1;
         if (rightSuffix is null)
-            return 1;
+            return -1;
 
         for (var index = 0; index < Math.Max(leftSuffix.Length, rightSuffix.Length); index++)
         {
@@ -153,7 +152,7 @@ sealed class FeedVersionComparer : IComparer<string>
             var leftNumeric = int.TryParse(leftSuffix[index], out var leftPart);
             var rightNumeric = int.TryParse(rightSuffix[index], out var rightPart);
             if (leftNumeric != rightNumeric)
-                return leftNumeric ? 1 : -1;
+                return leftNumeric ? -1 : 1;
 
             var part = leftNumeric ? leftPart.CompareTo(rightPart) : string.Compare(leftSuffix[index], rightSuffix[index], StringComparison.Ordinal);
             if (part != 0)
