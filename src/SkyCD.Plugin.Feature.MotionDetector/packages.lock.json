@@ -179,10 +179,11 @@
       },
       "SkyCD.SDK": {
         "type": "Direct",
-        "requested": "[3.0.0-alpha.117, 3.0.0-alpha.117]",
-        "resolved": "3.0.0-alpha.117",
-        "contentHash": "eMAYbX7/Bt2m2v4o7hg6DLXdb6/bLXtebbPD03GVzPk6YNr3jRRu2h1cQ82juCXFBwQOBc8NeibP4v6FnDx5cg==",
+        "requested": "[3.0.0-alpha.121, 3.0.0-alpha.121]",
+        "resolved": "3.0.0-alpha.121",
+        "contentHash": "wIxbRVXiC4C28ZW//QbGL0oFPTgOfb25r0WEqaK1oh4VOia5UNgFKgGJWy/GsBcOpJVIn1WVTH5RrcYA27phNg==",
         "dependencies": {
+          "Microsoft.Extensions.Logging.Abstractions": "11.0.0",
           "SkyCD.IO.FileSystem": "[1.4.0, 2.0.0)"
         }
       },

@@ -1,5 +1,5 @@
-using SkyCD.SDK.Properties;
-using SkyCD.SDK.Models;
+using SkyCD.SDK.Database.Catalog.Properties;
+using SkyCD.SDK.Database.Catalog.Items;
 using SkyCD.Plugin.Feature.MotionDetector.Configuration;
 using SkyCD.SDK.Plugins;
 using System;
@@ -18,9 +18,9 @@ using SkyCD.Plugin.Feature.MotionDetector.Detectors;
 using SkyCD.Plugin.Feature.MotionDetector.Exceptions;
 using SkyCD.Plugin.Feature.MotionDetector.Models;
 using SkyCD.Plugin.Feature.MotionDetector.Views;
-using SkyCD.SDK.Capabilities.Catalog;
-using SkyCD.SDK.Capabilities.Configuration;
-using SkyCD.SDK.Capabilities.Sources;
+
+using SkyCD.SDK.UI.Configuration;
+using SkyCD.SDK.Sources.Live.Configuration;
 using SkyCD.UI.Controls.Inputs;
 using SkyCD.UI.Localization;
 
@@ -32,7 +32,6 @@ public sealed partial class MotionDetectorPlugin
     private static readonly string ProtectedEndpoint = JsonNamingPolicy.CamelCase.ConvertName(nameof(MotionDetectorSourceConfiguration.Endpoint));
     private const string CaptureRoot = "skycd.live_source_root";
 
-    public LiveSourceType Type => LiveSourceType.SourceFactory;
     public System.Type ConfigurationModelType => typeof(MotionDetectorSourceConfiguration);
 
     public IReadOnlyCollection<string> SupportedFolderTypes { get; } = [SourceType];

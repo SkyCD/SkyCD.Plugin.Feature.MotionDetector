@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 using SkyCD.Plugin.Feature.MotionDetector.Models;
-using SkyCD.SDK.Capabilities.Sources;
+using SkyCD.SDK.Sources.Live.Configuration;
 
 namespace SkyCD.Plugin.Feature.MotionDetector.Configuration;
 

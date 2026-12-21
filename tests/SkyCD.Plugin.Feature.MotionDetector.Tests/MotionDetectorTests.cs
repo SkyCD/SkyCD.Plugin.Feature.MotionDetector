@@ -1,7 +1,11 @@
-using SkyCD.SDK.Capabilities.Sources;
-using SkyCD.SDK.Capabilities.FileFormats;
-using SkyCD.SDK.Collections;
-using SkyCD.SDK.Models;
+using SkyCD.SDK.Sources.Live;
+using SkyCD.SDK.Sources.Live.Configuration;
+using SkyCD.SDK.FileFormats;
+using SkyCD.SDK.FileFormats.Reading;
+using SkyCD.SDK.FileFormats.Writing;
+using SkyCD.SDK.Database.Catalog;
+using SkyCD.SDK.Database.Catalog.Items;
+using SkyCD.SDK.Database.Collections;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -20,15 +24,13 @@ using SkyCD.Plugin.Feature.MotionDetector.Configuration;
 using SkyCD.Plugin.Feature.MotionDetector.Detectors;
 using SkyCD.Plugin.Feature.MotionDetector.Models;
 using SkyCD.Plugin.Feature.MotionDetector.Views;
-using SkyCD.SDK.Capabilities;
-using SkyCD.SDK.Capabilities.Catalog;
-using ILiveSource = SkyCD.SDK.Capabilities.Sources.ILiveSource;
-using LiveSourceType = SkyCD.SDK.Capabilities.Sources.LiveSourceType;
-using SkyCD.SDK.Capabilities.Configuration;
-using SkyCD.SDK.Capabilities.Menu;
+
+
+using ILiveSourceCapability = SkyCD.SDK.Sources.Live.ILiveSourceCapability;
+using SkyCD.SDK.UI.Configuration;
+using SkyCD.SDK.UI.Menu;
 using SkyCD.TestSupport;
 using Xunit;
-using SkyCD.SDK.Services;
 
 namespace SkyCD.Plugin.Feature.MotionDetector.Tests;
 
@@ -39,7 +41,7 @@ public sealed class MotionDetectorTests
     {
         var plugin = new MotionDetectorPlugin();
 
-        Assert.Equal(LiveSourceType.SourceFactory, Assert.IsAssignableFrom<ILiveSource>(plugin).Type);
+        Assert.IsAssignableFrom<SkyCD.SDK.Sources.Live.IFactorySourceCapability>(plugin);
         Assert.Equal("motion-detector.capture", Assert.Single(plugin.SupportedFolderTypes));
         var configuration = Assert.IsAssignableFrom<IPluginConfigurationCapability>(plugin);
         Assert.Equal("motion-detector", Assert.Single(configuration.ConfigurationPages).Key);
@@ -349,10 +351,10 @@ public sealed class MotionDetectorTests
         var folder = new CatalogItem(source.SourceId, "Motion", CatalogItemKind.Folder)
         {
             SourceType = Assert.Single(plugin.SupportedFolderTypes),
-            Properties = new SkyCD.SDK.Properties.PropertiesCollection
+            Properties = new SkyCD.SDK.Database.Catalog.Properties.PropertiesCollection
             {
                 ["skycd.live_source_root"] = source.DestinationFolder,
-                [SkyCD.SDK.Properties.KnownPropertyKeys.LiveSourceConfiguration] = new MotionDetectorSourceConfiguration
+                [SkyCD.SDK.Database.Catalog.Properties.KnownPropertyKeys.LiveSourceConfiguration] = new MotionDetectorSourceConfiguration
                 {
                     Kind = source.KindId,
                     Location = source.Location,
@@ -460,7 +462,7 @@ public sealed class MotionDetectorTests
         Assert.True(result.IncludeRegions);
         Assert.Equal(2.5m, result.RetentionGigabytes);
 
-        Assert.Equal($"{SkyCD.SDK.Properties.KnownPropertyKeys.LiveSourceConfiguration}.endpoint", Assert.Single(plugin.SecretPropertiesNames));
+        Assert.Equal($"{SkyCD.SDK.Database.Catalog.Properties.KnownPropertyKeys.LiveSourceConfiguration}.endpoint", Assert.Single(plugin.SecretPropertiesNames));
     }
 
     [Fact]
@@ -839,7 +841,7 @@ public sealed class MotionDetectorTests
         public ICatalog CreateTemporary() => throw new NotSupportedException();
         public ICatalogItemsCollection Items => this;
 
-        public SkyCD.SDK.Properties.PropertiesCollection Properties { get; } = new();
+        public SkyCD.SDK.Database.Catalog.Properties.PropertiesCollection Properties { get; } = new();
         public Task SaveAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
         event EventHandler<ICatalog>? IQueryableCollection<ICatalog, string>.Changed { add { } remove { } }
         event EventHandler<CatalogItem>? IQueryableCollection<CatalogItem, string>.Changed { add { } remove { } }
@@ -858,8 +860,8 @@ public sealed class MotionDetectorTests
         public IReadOnlyList<FileFormatDescriptor> ExportOnlyFormats => [];
         public string? DefaultWritingFormatId => null;
         public string? DefaultExportFormatId => null;
-        public IFileReader GetReader(string fileName) => throw new NotSupportedException();
-        public IFileWriter GetWriter(string formatId) => throw new NotSupportedException();
+        public IFileReaderCapability GetReader(string fileName) => throw new NotSupportedException();
+        public IFileWriterCapability GetWriter(string formatId) => throw new NotSupportedException();
 
         public string? OpenedCatalogPath { get; set; }
         public string? LastFolderId { get; private set; }
