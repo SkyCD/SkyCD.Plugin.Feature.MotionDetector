@@ -17,7 +17,7 @@ using SkyCD.Plugin.Feature.MotionDetector.Models;
 using SkyCD.SDK.Capabilities.Menu;
 using SkyCD.UI.Localization;
 
-using SkyCD.SDK.Capabilities.Logging;
+using Microsoft.Extensions.Logging;
 
 namespace SkyCD.Plugin.Feature.MotionDetector.Capture;
 
@@ -159,7 +159,7 @@ internal sealed class DestinationWatcher : IDisposable
                 }
                 catch (Exception) when (!cancellation.IsCancellationRequested)
                 {
-                    logger?.Log(PluginLogLevel.Warning, "Could not update a motion capture in the catalog.");
+                    logger?.LogWarning("Could not update a motion capture in the catalog.");
                     report(MotionDetectorKeys.Text.Format(MotionDetectorKeys.ImportFailed, source.DestinationFolder));
                 }
             }
