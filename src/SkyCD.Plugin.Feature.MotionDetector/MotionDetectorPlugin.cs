@@ -1,5 +1,5 @@
 using System;
-using SkyCD.SDK.Collections;
+using SkyCD.SDK.Database.Catalog;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -17,16 +17,18 @@ using SkyCD.Plugin.Feature.MotionDetector.Detectors;
 using SkyCD.Plugin.Feature.MotionDetector.Exceptions;
 using SkyCD.Plugin.Feature.MotionDetector.Models;
 using SkyCD.Plugin.Feature.MotionDetector.Views;
-using SkyCD.SDK.Capabilities;
-using ILiveSource = SkyCD.SDK.Capabilities.Sources.ILiveSource;
-using SkyCD.SDK.Capabilities.Catalog;
-using SkyCD.SDK.Capabilities.Configuration;
+using SkyCD.SDK.Database.Catalog.Properties.Security;
+using SkyCD.SDK.Sources.Live;
+
+using SkyCD.SDK.UI.Configuration;
 using Microsoft.Extensions.Logging;
-using SkyCD.SDK.Capabilities.Ui;
+using SkyCD.SDK.UI.Dialogs;
 using SkyCD.SDK.Localization;
 using SkyCD.UI.Localization;
 using SkyCD.UI.Dialogs;
-using SkyCD.SDK.Services;
+using SkyCD.SDK.Database.PluginData;
+using SkyCD.SDK.FileFormats;
+using SkyCD.SDK.UI;
 
 namespace SkyCD.Plugin.Feature.MotionDetector;
 
@@ -34,7 +36,7 @@ namespace SkyCD.Plugin.Feature.MotionDetector;
 /// Contributes motion-detector capture sources to Add To List, runs one bounded capture loop per configured
 /// source folder, and stores each configured source in the catalog.
 /// </summary>
-public sealed partial class MotionDetectorPlugin : ILiveSource, IHasSecretProperties,
+public sealed partial class MotionDetectorPlugin : IFactorySourceCapability, IHasSecretProperties,
     IPluginConfigurationCapability
 {
     private readonly ITranslationService? text;

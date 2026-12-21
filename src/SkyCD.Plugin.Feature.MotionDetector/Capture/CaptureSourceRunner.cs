@@ -1,7 +1,7 @@
-using SkyCD.SDK.Services;
-using SkyCD.SDK.Collections;
+
+using SkyCD.SDK.Database.Catalog;
 using SkyCD.SDK.Plugins;
-using SkyCD.SDK.Capabilities.Catalog;
+
 using System;
 using System.IO;
 using System.Security.Cryptography;

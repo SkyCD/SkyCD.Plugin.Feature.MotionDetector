@@ -1,7 +1,7 @@
-using SkyCD.SDK.Services;
-using SkyCD.SDK.Collections;
-using SkyCD.SDK.Models;
-using SkyCD.SDK.Capabilities.Catalog;
+
+using SkyCD.SDK.Database.Catalog;
+using SkyCD.SDK.Database.Catalog.Items;
+
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -9,12 +9,12 @@ using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
-using SkyCD.SDK.Properties;
+using SkyCD.SDK.Database.Catalog.Properties;
 using System.Threading;
 using System.Threading.Channels;
 using System.Threading.Tasks;
 using SkyCD.Plugin.Feature.MotionDetector.Models;
-using SkyCD.SDK.Capabilities.Menu;
+using SkyCD.SDK.UI.Menu;
 using SkyCD.UI.Localization;
 
 using Microsoft.Extensions.Logging;
@@ -210,7 +210,7 @@ internal sealed class DestinationWatcher : IDisposable
             ParentId = source.SourceId,
             SourceFilePath = info.FullName,
             Size = info.Length,
-            Properties = new SkyCD.SDK.Properties.PropertiesCollection(properties),
+            Properties = new SkyCD.SDK.Database.Catalog.Properties.PropertiesCollection(properties),
         };
     }
 

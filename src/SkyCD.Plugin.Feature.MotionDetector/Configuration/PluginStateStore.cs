@@ -5,8 +5,7 @@ using System.Linq;
 using System.Text.Json;
 using SkyCD.Plugin.Feature.MotionDetector.Detectors;
 using SkyCD.Plugin.Feature.MotionDetector.Models;
-using SkyCD.SDK.Collections;
-using SkyCD.SDK.Services;
+using SkyCD.SDK.Database.PluginData;
 
 namespace SkyCD.Plugin.Feature.MotionDetector.Configuration;
 
