@@ -15,7 +15,7 @@ using SkyCD.Plugin.Feature.MotionDetector.Exceptions;
 using SkyCD.Plugin.Feature.MotionDetector.Models;
 using SkyCD.UI.Localization;
 
-using SkyCD.SDK.Capabilities.Logging;
+using Microsoft.Extensions.Logging;
 
 namespace SkyCD.Plugin.Feature.MotionDetector.Capture;
 
@@ -89,13 +89,13 @@ internal sealed class CaptureSourceRunner : IBackgroundTask
             {
                 ReportDiskFull();
             }
-            logger?.Log(PluginLogLevel.Warning, "The capture output directory could not be opened.");
+            logger?.LogWarning("The capture output directory could not be opened.");
             Report(MotionDetectorKeys.Text.Format(MotionDetectorKeys.DestinationMissing,
                 source.DestinationFolder));
             return;
         }
 
-        logger?.Log(PluginLogLevel.Debug, "Starting a motion capture loop.");
+        logger?.LogDebug("Starting a motion capture loop.");
         try
         {
             await CaptureAsync().ConfigureAwait(false);
@@ -131,7 +131,7 @@ internal sealed class CaptureSourceRunner : IBackgroundTask
             : ReconnectDelay;
         if (!NativeOpenCv.EnsureLoaded())
         {
-            logger?.Log(PluginLogLevel.Warning, "Motion capture cannot start because the native decoder is unavailable.");
+            logger?.LogWarning("Motion capture cannot start because the native decoder is unavailable.");
             Report(MotionDetectorKeys.Text.Get(MotionDetectorKeys.NativeUnavailable));
             return;
         }
@@ -329,9 +329,9 @@ internal sealed class CaptureSourceRunner : IBackgroundTask
             return;
         }
 
-        if (logger?.IsEnabled(PluginLogLevel.Warning) == true)
+        if (logger?.IsEnabled(Microsoft.Extensions.Logging.LogLevel.Warning) == true)
         {
-            logger.Log(PluginLogLevel.Warning, $"Motion capture could not write output ({exception?.GetType().Name ?? "unknown error"}).");
+            logger.LogWarning("Motion capture could not write output ({ExceptionType}).", exception?.GetType().Name ?? "unknown error");
         }
 
         Report(exception is Mp4EncoderUnavailableException
@@ -347,7 +347,7 @@ internal sealed class CaptureSourceRunner : IBackgroundTask
         }
 
         diskFullReported = true;
-        logger?.Log(PluginLogLevel.Warning, "Motion capture stopped writing because the destination disk is full.");
+        logger?.LogWarning("Motion capture stopped writing because the destination disk is full.");
         Report(MotionDetectorKeys.Text.Format(MotionDetectorKeys.DiskFull, source.DestinationFolder));
         reportDiskFull?.Invoke(source.DestinationFolder);
     }

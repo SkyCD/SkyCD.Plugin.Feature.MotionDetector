@@ -21,7 +21,7 @@ using SkyCD.SDK.Capabilities;
 using ILiveSource = SkyCD.SDK.Capabilities.Sources.ILiveSource;
 using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.Configuration;
-using SkyCD.SDK.Capabilities.Logging;
+using Microsoft.Extensions.Logging;
 using SkyCD.SDK.Capabilities.Ui;
 using SkyCD.SDK.Localization;
 using SkyCD.UI.Localization;
@@ -246,7 +246,7 @@ public sealed partial class MotionDetectorPlugin : ILiveSource, IHasSecretProper
         new(typeof(MotionDetectorPlugin).Assembly, "SkyCD.Plugin.Feature.MotionDetector.Translations.");
 
     /// <inheritdoc />
-    private void Report(string message) => logger?.Log(PluginLogLevel.Information, message);
+    private void Report(string message) => logger?.LogInformation("{Message}", message);
 
     private string Get(string key) => GetText(key);
 }
