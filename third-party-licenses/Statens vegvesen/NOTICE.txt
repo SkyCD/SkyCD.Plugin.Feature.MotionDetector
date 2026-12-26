@@ -1,0 +1,5 @@
+Public road camera directory
+Source: Statens vegvesen (Norwegian Public Roads Administration), Norwegian Licence for Open Government Data (NLOD)
+https://dataut.vegvesen.no/en/dataset/webkamera
+https://data.norge.no/nlod/en/2.0
+SkyCD filters the directory to entries with public HLS video URLs and displays them by camera name.
